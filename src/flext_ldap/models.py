@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """FlextLdap models module - FACADE ONLY.
 
 This module provides models for LDAP operations, extending m.

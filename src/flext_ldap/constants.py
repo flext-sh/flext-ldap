@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """FlextLdap constants module.
 
 This module provides constants for LDAP operations, extending c.

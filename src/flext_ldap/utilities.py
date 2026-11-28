@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """FLEXT LDAP utility facade.
 
 Copyright (c) 2026 FLEXT Team. All rights reserved.
