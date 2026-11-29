@@ -1,1 +1,0 @@
-{"id":"artifact-root-reference","language":"Python","rule":{"regex":"(?:^|[\"'/\\\\])(?:tests[/\\\\.]fixtures)(?:[/\\\\.]|[\"'])"}}
