@@ -1,1 +1,0 @@
-{"id":"exports--flext_ldap.services._upsert","language":"Python","rule":{"regex":"^(?:FlextLdapServicesUpsertHandler)$"}}
