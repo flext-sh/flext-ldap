@@ -156,7 +156,7 @@ make test  # Test suite
 
 # Auto-fix
 make format # Format code
-make fix    # Auto-fix linting issues
+make check    # Auto-fix linting issues
 
 # Docker
 make ldap-start # Start test LDAP server
