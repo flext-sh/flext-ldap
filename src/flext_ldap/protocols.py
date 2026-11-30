@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """LDAP Protocol Definitions - Protocol Interfaces for FLEXT LDAP Operations.
 
 Protocols use structural typing only - no model imports.
