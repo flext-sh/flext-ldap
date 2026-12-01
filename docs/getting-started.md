@@ -42,7 +42,7 @@
     - **LDAP Server Requirements**
   - Installation
     - **Production Installation**
-- or with make deps
+- or with make upg
   - **Development Installation**
   - **Verify Installation**
   - Configuration
