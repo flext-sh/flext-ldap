@@ -13,6 +13,7 @@ from __future__ import annotations
 from flext_ldif import FlextLdifProtocols
 
 from flext_ldap._protocols import (
+    FlextLdapProtocolsBase,
     FlextLdapProtocolsClient,
     FlextLdapProtocolsConfig,
     FlextLdapProtocolsLdap,
@@ -50,6 +51,7 @@ class FlextLdapProtocols(FlextLdifProtocols):
         FlextLdapProtocolsService,
         FlextLdapProtocolsSettings,
         FlextLdapProtocolsStructural,
+        FlextLdapProtocolsBase,
     ):
         """LDAP-specific protocol namespace.
 
