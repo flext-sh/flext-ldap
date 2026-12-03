@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from flext_core.lazy import install_lazy_exports
 
 if TYPE_CHECKING:
+    from flext_ldap._protocols.base import FlextLdapProtocolsBase
     from flext_ldap._protocols.client_protocols import FlextLdapProtocolsClient
     from flext_ldap._protocols.config import FlextLdapProtocolsConfig
     from flext_ldap._protocols.ldap import FlextLdapProtocolsLdap
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 
 
 __all__: tuple[str, ...] = (
+    "FlextLdapProtocolsBase",
     "FlextLdapProtocolsClient",
     "FlextLdapProtocolsConfig",
     "FlextLdapProtocolsLdap",
@@ -35,6 +37,7 @@ install_lazy_exports(
     __name__,
     globals(),
     {
+        "FlextLdapProtocolsBase": ".base",
         "FlextLdapProtocolsClient": ".client_protocols",
         "FlextLdapProtocolsConfig": ".config",
         "FlextLdapProtocolsLdap": ".ldap",
@@ -45,6 +48,7 @@ install_lazy_exports(
     },
     public_exports=__all__,
     deferred_members=(
+        "FlextLdapProtocolsBase",
         "FlextLdapProtocolsClient",
         "FlextLdapProtocolsConfig",
         "FlextLdapProtocolsLdap",
