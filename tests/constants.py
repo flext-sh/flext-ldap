@@ -205,6 +205,28 @@ class TestsFlextLdapConstants(FlextTestsConstants, FlextLdapConstants):
         TLS_HOSTNAME_ERROR: Final[str] = "doesn't match"
         TLS_OPTIONS_REQUIRE_TLS_ERROR: Final[str] = "require use_ssl or use_tls"
         TLS_CA_CONTRADICTS_NONE_ERROR: Final[str] = "contradicts tls_validate"
+        TLS_CA_PEM_FIXTURE: Final[str] = "tls/test-ca.pem"
+        BIND_PEER_HOST: Final[str] = "127.0.0.1"
+        BIND_PEER_TIMEOUT_SECONDS: Final[int] = 1
+        BIND_PEER_JOIN_SECONDS: Final[int] = 5
+        BIND_PEER_RECV_BYTES: Final[int] = 4096
+        BIND_USER_DN: Final[str] = "uid=account,ou=people,dc=example,dc=test"
+        BIND_USER_PASSWORD: Final[str] = "account-password"  # ruff: ignore[hardcoded-password-string]  # test fixture, not a credential
+        # BER bytes of a BindResponse (message id 1) carrying the result code.
+        BIND_RESPONSE_SUCCESS: Final[bytes] = bytes.fromhex(
+            "300c02010161070a010004000400",
+        )
+        BIND_RESPONSE_INVALID_CREDENTIALS: Final[bytes] = bytes.fromhex(
+            "300c02010161070a013104000400",
+        )
+        BIND_CODE_INVALID_CREDENTIALS: Final[int] = 49
+        BIND_DESCRIPTION_INVALID_CREDENTIALS: Final[str] = "invalidCredentials"
+        BIND_DESCRIPTION_SUCCESS: Final[str] = "success"
+        BIND_UNBIND_REQUEST_TAG: Final[int] = 0x42
+        BIND_REQUEST_TAG: Final[int] = 0x60
+        BER_SEQUENCE_HEADER_BYTES: Final[int] = 2
+        BER_MESSAGE_ID_BYTES: Final[int] = 3
+        BER_SHORT_FORM_LIMIT: Final[int] = 0x80
 
         DOCKER_CONTAINER_NAME: Final[str] = "flext-openldap-test"
         DOCKER_COMPOSE_FILE_REL: Final[str] = "docker/docker-compose.openldap.yml"

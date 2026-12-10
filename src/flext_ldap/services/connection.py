@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import override
 
-from flext_ldif import r
+from flext_ldif import e, r
 
 from flext_ldap.adapters import FlextLdapAdapterHost
 from flext_ldap.constants import c
@@ -98,6 +98,81 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
                 return r[bool].fail_op("Server detection", exc)
             return r[bool].ok(value=True)
         return result
+
+    @staticmethod
+    def bind_account(
+        connection_config: p.Ldap.ConnectionConfig,
+    ) -> p.Result[p.Ldap.BindAnswer]:
+        """Bind one account on its own connection and return the server answer.
+
+        The bind owns a short-lived connection: it does not touch the shared
+        adapter, never reads the rootDSE or schema, and never detects the
+        server type. A refusal (for example code 49 or 53) is a successful
+        answer with ``accepted=False``; a timeout and any other transport
+        failure (peer drop before an LDAP response, refused or unreachable
+        socket, TLS error) fail with a typed causal exception that preserves
+        the native one.
+
+        Args:
+            connection_config: Target, TLS policy (``ca_certs_file`` or the
+                in-memory ``ca_certs_data``), timeout and the ``bind_dn`` and
+                ``bind_password`` of the account.
+
+        Returns:
+            The ``p.Result[p.Ldap.BindAnswer]``; failure carries
+            ``FlextConnectionError`` (peer disconnect or other transport failure) or
+            ``FlextTimeoutError`` (timeout) as its exception.
+
+        """
+        concrete_config = (
+            connection_config
+            if isinstance(connection_config, m.Ldap.ConnectionConfig)
+            else m.Ldap.ConnectionConfig.model_validate(connection_config)
+        )
+        if not concrete_config.bind_dn or not concrete_config.bind_password:
+            return r[p.Ldap.BindAnswer].fail(
+                str(c.Ldap.ErrorMessage.BIND_CREDENTIALS_REQUIRED),
+                error_code=c.ErrorCode.VALIDATION_ERROR,
+            )
+        try:
+            answer = u.Ldap.bind_account(
+                concrete_config,
+                user=concrete_config.bind_dn,
+                password=concrete_config.bind_password,
+            )
+        except c.Ldap.EXC_TIMEOUT as exc:
+            message = (
+                f"Bind timed out after {concrete_config.timeout}s: "
+                f"{concrete_config.host}:{concrete_config.port}"
+            )
+            typed_timeout = e.FlextTimeoutError(
+                message,
+                timeout_seconds=concrete_config.timeout,
+                operation=c.Ldap.OperationName.CONNECT,
+            )
+            typed_timeout.__cause__ = exc
+            return r[p.Ldap.BindAnswer].fail(
+                message,
+                error_code=c.ErrorCode.TIMEOUT_ERROR,
+                exception=typed_timeout,
+            )
+        except c.Ldap.EXC_CONNECTION as exc:
+            message = (
+                "Connection lost before any LDAP response: "
+                f"{concrete_config.host}:{concrete_config.port}"
+            )
+            typed_disconnect = e.FlextConnectionError(
+                message,
+                host=concrete_config.host,
+                port=concrete_config.port,
+            )
+            typed_disconnect.__cause__ = exc
+            return r[p.Ldap.BindAnswer].fail(
+                message,
+                error_code=c.ErrorCode.CONNECTION_ERROR,
+                exception=typed_disconnect,
+            )
+        return r[p.Ldap.BindAnswer].ok(value=answer)
 
     def disconnect(self) -> None:
         """Close the active LDAP connection if present."""
