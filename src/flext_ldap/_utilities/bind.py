@@ -65,7 +65,12 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
 
     @staticmethod
     def _bind(connection: ldap3.Connection) -> None:
-        """Perform the bind, tolerating CI timing issues."""
+        """Perform the bind, tolerating CI timing issues.
+
+        Returns:
+            None.
+
+        """
         try:
             _ = connection.bind(read_server_info=False)
         except Exception:
