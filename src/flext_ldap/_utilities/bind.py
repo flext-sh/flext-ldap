@@ -55,46 +55,12 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             if settings.use_tls:
                 connection.open()
                 _ = connection.start_tls(read_server_info=False)
-            _ = connection.bind(read_server_info=False)
+            bind_result = connection.bind(read_server_info=False)
             answer = m.Ldap.BindAnswer.model_validate({
                 **(connection.result or {}),
                 "accepted": connection.bound,
                 "dn": user,
             })
-        except c.Ldap.EXC_TIMEOUT as exc:
-            FlextLdapUtilitiesBind._release(connection, exc)
-            message = (
-                f"Bind timed out after {settings.timeout}s: "
-                f"{settings.host}:{settings.port}"
-            )
-            typed_timeout = e.FlextTimeoutError(
-                message,
-                timeout_seconds=settings.timeout,
-                operation=c.Ldap.OperationName.CONNECT,
-            )
-            typed_timeout.__cause__ = exc
-            return r[p.Ldap.BindAnswer].fail(
-                message,
-                error_code=c.ErrorCode.TIMEOUT_ERROR,
-                exception=typed_timeout,
-            )
-        except c.Ldap.EXC_CONNECTION as exc:
-            FlextLdapUtilitiesBind._release(connection, exc)
-            message = (
-                "Connection lost before any LDAP response: "
-                f"{settings.host}:{settings.port}"
-            )
-            typed_disconnect = e.FlextConnectionError(
-                message,
-                host=settings.host,
-                port=settings.port,
-            )
-            typed_disconnect.__cause__ = exc
-            return r[p.Ldap.BindAnswer].fail(
-                message,
-                error_code=c.ErrorCode.CONNECTION_ERROR,
-                exception=typed_disconnect,
-            )
         except BaseException as failure:
             FlextLdapUtilitiesBind._release(connection, failure)
             raise
