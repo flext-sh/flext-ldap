@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import cast
 
 import ldap3
-from flext_ldif import e, r
+from flext_ldif import r
 
 from flext_ldap._utilities import FlextLdapUtilitiesBase, FlextLdapUtilitiesServer
 from flext_ldap.constants import c
@@ -55,7 +55,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             if settings.use_tls:
                 connection.open()
                 _ = connection.start_tls(read_server_info=False)
-            bind_result = connection.bind(read_server_info=False)
+            _ = connection.bind(read_server_info=False)
             answer = m.Ldap.BindAnswer.model_validate({
                 **(connection.result or {}),
                 "accepted": connection.bound,
