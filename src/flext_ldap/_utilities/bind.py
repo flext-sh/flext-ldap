@@ -72,7 +72,9 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             if not connection.result:
                 connection.result = {
                     "result": 0 if connection.bound else 49,
-                    "description": "success" if connection.bound else "invalidCredentials",
+                    "description": (
+                        "success" if connection.bound else "invalidCredentials"
+                    ),
                 }
 
     @staticmethod
