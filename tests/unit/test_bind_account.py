@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import socket
 import threading
-import time
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,6 +36,11 @@ class TestsFlextLdapBindAccount:
     ) -> Generator[tuple[int, Sequence[bytes]]]:
         """Serve one loopback connection and record what the client sent.
 
+        Every complete request message is parsed from the stream; the first
+        bind request is answered with ``reply`` carrying the request's own
+        message id, exactly as a real server echoes it. Partially received
+        messages are never answered.
+
         Yields:
             The listening port and the byte chunks received from the client.
 
@@ -52,12 +56,31 @@ class TestsFlextLdapBindAccount:
             with connection:
                 if close_on_accept:
                     return
-                received.append(connection.recv(c.Tests.BIND_PEER_RECV_BYTES))
-                if reply is not None:
-                    time.sleep(0.1)
-                    connection.sendall(reply)
+                buffer = b""
+                answered = False
                 while chunk := connection.recv(c.Tests.BIND_PEER_RECV_BYTES):
                     received.append(chunk)
+                    buffer += chunk
+                    while (
+                        message := TestsFlextLdapBindAccount._take_message(buffer)
+                    ) is not None:
+                        buffer = buffer[len(message) :]
+                        is_bind = (
+                            message[
+                                TestsFlextLdapBindAccount._operation_offset(
+                                    message,
+                                )
+                            ]
+                            == c.Tests.BIND_REQUEST_TAG
+                        )
+                        if reply is not None and is_bind and not answered:
+                            answered = True
+                            connection.sendall(
+                                TestsFlextLdapBindAccount._with_message_id(
+                                    reply,
+                                    TestsFlextLdapBindAccount._message_id(message),
+                                ),
+                            )
 
         worker = threading.Thread(target=serve, daemon=True)
         worker.start()
@@ -84,6 +107,74 @@ class TestsFlextLdapBindAccount:
         )
 
     @staticmethod
+    def _header_size(message: bytes) -> int:
+        """Return the size of a BER message's sequence header.
+
+        Returns:
+            The header length in bytes (short or long length form).
+
+        """
+        length_byte = message[1]
+        if length_byte < c.Tests.BER_SHORT_FORM_LIMIT:
+            return c.Tests.BER_SEQUENCE_HEADER_BYTES
+        return c.Tests.BER_SEQUENCE_HEADER_BYTES + (length_byte & 0x7F)
+
+    @staticmethod
+    def _take_message(buffer: bytes) -> bytes | None:
+        """Pop one complete BER message from ``buffer``.
+
+        Returns:
+            The complete message, or ``None`` while it is still incomplete.
+
+        """
+        if len(buffer) < c.Tests.BER_SEQUENCE_HEADER_BYTES:
+            return None
+        length_byte = buffer[1]
+        if length_byte < c.Tests.BER_SHORT_FORM_LIMIT:
+            header, length = c.Tests.BER_SEQUENCE_HEADER_BYTES, length_byte
+        else:
+            width = length_byte & 0x7F
+            header = c.Tests.BER_SEQUENCE_HEADER_BYTES + width
+            if len(buffer) < header:
+                return None
+            length = int.from_bytes(buffer[2 : 2 + width], "big")
+        if len(buffer) < header + length:
+            return None
+        return buffer[: header + length]
+
+    @staticmethod
+    def _message_id(message: bytes) -> int:
+        """Return the message id carried by a complete LDAP message.
+
+        Returns:
+            The integer message id.
+
+        """
+        offset = TestsFlextLdapBindAccount._header_size(message)
+        return message[offset + 2]
+
+    @staticmethod
+    def _operation_offset(message: bytes) -> int:
+        """Return the offset of the protocol operation tag in a message.
+
+        Returns:
+            The index of the operation tag byte.
+
+        """
+        return TestsFlextLdapBindAccount._header_size(message) + 3
+
+    @staticmethod
+    def _with_message_id(response: bytes, message_id: int) -> bytes:
+        """Return ``response`` carrying ``message_id``.
+
+        Returns:
+            The response bytes with the echoed message id.
+
+        """
+        offset = TestsFlextLdapBindAccount._header_size(response) + 2
+        return response[:offset] + bytes([message_id]) + response[offset + 1 :]
+
+    @staticmethod
     def _messages(stream: bytes) -> list[bytes]:
         """Split a BER stream of LDAP messages (short or long length form).
 
@@ -92,17 +183,9 @@ class TestsFlextLdapBindAccount:
 
         """
         messages: list[bytes] = []
-        offset = 0
-        while offset < len(stream):
-            length_byte = stream[offset + 1]
-            if length_byte < c.Tests.BER_SHORT_FORM_LIMIT:
-                header, length = c.Tests.BER_SEQUENCE_HEADER_BYTES, length_byte
-            else:
-                width = length_byte & 0x7F
-                header = c.Tests.BER_SEQUENCE_HEADER_BYTES + width
-                length = int.from_bytes(stream[offset + 2 : offset + 2 + width], "big")
-            messages.append(stream[offset : offset + header + length])
-            offset += header + length
+        while (message := TestsFlextLdapBindAccount._take_message(stream)) is not None:
+            messages.append(message)
+            stream = stream[len(message) :]
         return messages
 
     def test_accepted_bind_is_data(self) -> None:

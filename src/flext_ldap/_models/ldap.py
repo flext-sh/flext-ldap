@@ -168,11 +168,11 @@ class FlextLdapModelsFlextLdap:
                     validation_alias="result",
                     description="LDAP result code of the bind response",
                 ),
-            ] = 0
+            ]
             description: Annotated[
                 str,
                 m.Field(description="LDAP result description of the bind response"),
-            ] = ""
+            ]
             dn: Annotated[
                 str | None,
                 m.Field(description="Bind DN the server answered for"),
