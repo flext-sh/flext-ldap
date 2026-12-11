@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import override
 
-from flext_ldif import e, r
+from flext_ldif import r
 
 from flext_ldap.adapters import FlextLdapAdapterHost
 from flext_ldap.constants import c
