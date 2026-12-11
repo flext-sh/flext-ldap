@@ -168,7 +168,8 @@ class TestsFlextLdapBindAccount:
             m.Ldap.ConnectionConfig(),
             m.Ldap.ConnectionConfig(bind_dn=c.Tests.BIND_USER_DN, bind_password=""),
             m.Ldap.ConnectionConfig(
-                bind_dn="", bind_password=c.Tests.BIND_USER_PASSWORD,
+                bind_dn="",
+                bind_password=c.Tests.BIND_USER_PASSWORD,
             ),
         ):
             u.Tests.that(ldap.bind_account(config).failure, eq=True)

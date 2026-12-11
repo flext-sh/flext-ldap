@@ -137,12 +137,8 @@ class FlextLdapModelsFlextLdap:
                         "use_ssl or use_tls"
                     )
                     raise ValueError(msg)
-                if (
-                    self.tls_validate == c.Ldap.TlsValidation.NONE
-                    and (
-                        self.ca_certs_file is not None
-                        or self.ca_certs_data is not None
-                    )
+                if self.tls_validate == c.Ldap.TlsValidation.NONE and (
+                    self.ca_certs_file is not None or self.ca_certs_data is not None
                 ):
                     msg = (
                         "a CA bundle (ca_certs_file or ca_certs_data) "

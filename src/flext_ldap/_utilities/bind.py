@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import cast
 
 import ldap3
+from flext_ldif import r
 
 from flext_ldap._utilities import FlextLdapUtilitiesBase, FlextLdapUtilitiesServer
 from flext_ldap.constants import c
@@ -25,7 +26,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         *,
         user: str,
         password: str,
-    ) -> p.Ldap.BindAnswer:
+    ) -> p.Result[p.Ldap.BindAnswer]:
         """Bind ``user`` once and return the server answer, refusal included.
 
         The server is never inspected: no schema, no rootDSE, no detection.
@@ -63,7 +64,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             FlextLdapUtilitiesBind._release(connection, failure)
             raise
         FlextLdapUtilitiesBind._release(connection, None)
-        return answer
+        return r[p.Ldap.BindAnswer].ok(value=answer)
 
     @staticmethod
     def _release(connection: ldap3.Connection, failure: BaseException | None) -> None:

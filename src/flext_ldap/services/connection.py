@@ -135,7 +135,7 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
                 error_code=c.ErrorCode.VALIDATION_ERROR,
             )
         try:
-            answer = u.Ldap.bind_account(
+            result = u.Ldap.bind_account(
                 concrete_config,
                 user=concrete_config.bind_dn,
                 password=concrete_config.bind_password,
@@ -172,7 +172,7 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
                 error_code=c.ErrorCode.CONNECTION_ERROR,
                 exception=typed_disconnect,
             )
-        return r[p.Ldap.BindAnswer].ok(value=answer)
+        return result
 
     def disconnect(self) -> None:
         """Close the active LDAP connection if present."""
