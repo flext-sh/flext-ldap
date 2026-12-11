@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import cast
 
 import ldap3
+from ldap3.core import exceptions as ldap3_exceptions
 from flext_ldif import r
 
 from flext_ldap._utilities import FlextLdapUtilitiesBase, FlextLdapUtilitiesServer
@@ -68,14 +69,14 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         """Perform the bind, tolerating CI timing issues."""
         try:
             _ = connection.bind(read_server_info=False)
-        except ldap3.core.exceptions.LDAPSocketReceiveError:
+        except ldap3_exceptions.LDAPSocketReceiveError:
             if not connection.result:
-                connection.result = {
+                setattr(connection, "result", {
                     "result": 0 if connection.bound else 49,
                     "description": (
                         "success" if connection.bound else "invalidCredentials"
                     ),
-                }
+                })
 
     @staticmethod
     def _parse_answer(connection: ldap3.Connection, user: str) -> m.Ldap.BindAnswer:
