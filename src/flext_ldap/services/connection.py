@@ -134,45 +134,11 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
                 str(c.Ldap.ErrorMessage.BIND_CREDENTIALS_REQUIRED),
                 error_code=c.ErrorCode.VALIDATION_ERROR,
             )
-        try:
-            result = u.Ldap.bind_account(
-                concrete_config,
-                user=concrete_config.bind_dn,
-                password=concrete_config.bind_password,
-            )
-        except c.Ldap.EXC_TIMEOUT as exc:
-            message = (
-                f"Bind timed out after {concrete_config.timeout}s: "
-                f"{concrete_config.host}:{concrete_config.port}"
-            )
-            typed_timeout = e.FlextTimeoutError(
-                message,
-                timeout_seconds=concrete_config.timeout,
-                operation=c.Ldap.OperationName.CONNECT,
-            )
-            typed_timeout.__cause__ = exc
-            return r[p.Ldap.BindAnswer].fail(
-                message,
-                error_code=c.ErrorCode.TIMEOUT_ERROR,
-                exception=typed_timeout,
-            )
-        except c.Ldap.EXC_CONNECTION as exc:
-            message = (
-                "Connection lost before any LDAP response: "
-                f"{concrete_config.host}:{concrete_config.port}"
-            )
-            typed_disconnect = e.FlextConnectionError(
-                message,
-                host=concrete_config.host,
-                port=concrete_config.port,
-            )
-            typed_disconnect.__cause__ = exc
-            return r[p.Ldap.BindAnswer].fail(
-                message,
-                error_code=c.ErrorCode.CONNECTION_ERROR,
-                exception=typed_disconnect,
-            )
-        return result
+        return u.Ldap.bind_account(
+            concrete_config,
+            user=concrete_config.bind_dn,
+            password=concrete_config.bind_password,
+        )
 
     def disconnect(self) -> None:
         """Close the active LDAP connection if present."""

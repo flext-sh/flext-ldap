@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import cast
 
 import ldap3
-from flext_ldif import r
+from flext_ldif import e, r
 
 from flext_ldap._utilities import FlextLdapUtilitiesBase, FlextLdapUtilitiesServer
 from flext_ldap.constants import c
@@ -32,10 +32,10 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         The server is never inspected: no schema, no rootDSE, no detection.
         ``settings.timeout`` bounds connect and every response wait. A refused
         bind is a normal answer; transport failures (peer drop, timeout, TLS)
-        raise the native exception for the service boundary to classify.
+        fail with a typed causal exception that preserves the native one.
 
         Returns:
-            The resulting ``p.Ldap.BindAnswer``.
+            The ``p.Result[p.Ldap.BindAnswer]``.
 
         """
         server = FlextLdapUtilitiesServer.create_connection_server(
@@ -61,6 +61,40 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
                 "accepted": connection.bound,
                 "dn": user,
             })
+        except c.Ldap.EXC_TIMEOUT as exc:
+            FlextLdapUtilitiesBind._release(connection, exc)
+            message = (
+                f"Bind timed out after {settings.timeout}s: "
+                f"{settings.host}:{settings.port}"
+            )
+            typed_timeout = e.FlextTimeoutError(
+                message,
+                timeout_seconds=settings.timeout,
+                operation=c.Ldap.OperationName.CONNECT,
+            )
+            typed_timeout.__cause__ = exc
+            return r[p.Ldap.BindAnswer].fail(
+                message,
+                error_code=c.ErrorCode.TIMEOUT_ERROR,
+                exception=typed_timeout,
+            )
+        except c.Ldap.EXC_CONNECTION as exc:
+            FlextLdapUtilitiesBind._release(connection, exc)
+            message = (
+                "Connection lost before any LDAP response: "
+                f"{settings.host}:{settings.port}"
+            )
+            typed_disconnect = e.FlextConnectionError(
+                message,
+                host=settings.host,
+                port=settings.port,
+            )
+            typed_disconnect.__cause__ = exc
+            return r[p.Ldap.BindAnswer].fail(
+                message,
+                error_code=c.ErrorCode.CONNECTION_ERROR,
+                exception=typed_disconnect,
+            )
         except BaseException as failure:
             FlextLdapUtilitiesBind._release(connection, failure)
             raise
@@ -69,7 +103,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
 
     @staticmethod
     def _release(connection: ldap3.Connection, failure: BaseException | None) -> None:
-        """Unbind the connection; cleanup errors never replace answer."""
+        """Unbind the connection; a cleanup error never replaces the answer or ``failure``."""
         try:
             _ = connection.unbind()
         except c.Ldap.EXC_CONNECTION as cleanup_error:
