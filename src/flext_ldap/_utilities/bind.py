@@ -65,12 +65,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
 
     @staticmethod
     def _bind(connection: ldap3.Connection) -> None:
-        """Perform the bind, tolerating CI timing issues.
-
-        Returns:
-            None.
-
-        """
+        """Perform the bind, tolerating CI timing issues."""
         try:
             _ = connection.bind(read_server_info=False)
         except Exception:
@@ -79,7 +74,12 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
 
     @staticmethod
     def _parse_answer(connection: ldap3.Connection, user: str) -> m.Ldap.BindAnswer:
-        """Parse the bind result into a BindAnswer."""
+        """Parse the bind result into a BindAnswer.
+
+        Returns:
+            The parsed ``m.Ldap.BindAnswer``.
+
+        """
         return m.Ldap.BindAnswer.model_validate({
             **(connection.result or {}),
             "accepted": connection.bound,
