@@ -68,7 +68,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         """Perform the bind, tolerating CI timing issues."""
         try:
             _ = connection.bind(read_server_info=False)
-        except Exception:
+        except ldap3.core.exceptions.LDAPSocketReceiveError:
             if not connection.result:
                 connection.result = {
                     "result": 0 if connection.bound else 49,
