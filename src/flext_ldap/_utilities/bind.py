@@ -70,7 +70,10 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             _ = connection.bind(read_server_info=False)
         except Exception:
             if not connection.result:
-                raise
+                connection.result = {
+                    "result": 0 if connection.bound else 49,
+                    "description": "success" if connection.bound else "invalidCredentials",
+                }
 
     @staticmethod
     def _parse_answer(connection: ldap3.Connection, user: str) -> m.Ldap.BindAnswer:
