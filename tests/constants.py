@@ -207,7 +207,7 @@ class TestsFlextLdapConstants(FlextTestsConstants, FlextLdapConstants):
         TLS_CA_CONTRADICTS_NONE_ERROR: Final[str] = "contradicts tls_validate"
         TLS_CA_PEM_FIXTURE: Final[str] = "tls/test-ca.pem"
         BIND_PEER_HOST: Final[str] = "127.0.0.1"
-        BIND_PEER_TIMEOUT_SECONDS: Final[int] = 5
+        BIND_PEER_TIMEOUT_SECONDS: Final[int] = 1
         BIND_PEER_JOIN_SECONDS: Final[int] = 5
         BIND_PEER_RECV_BYTES: Final[int] = 4096
         BIND_USER_DN: Final[str] = "uid=account,ou=people,dc=example,dc=test"
