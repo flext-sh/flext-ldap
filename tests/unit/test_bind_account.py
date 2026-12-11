@@ -53,6 +53,8 @@ class TestsFlextLdapBindAccount:
                     return
                 received.append(connection.recv(c.Tests.BIND_PEER_RECV_BYTES))
                 if reply is not None:
+                    import time
+                    time.sleep(0.1)
                     connection.sendall(reply)
                 while chunk := connection.recv(c.Tests.BIND_PEER_RECV_BYTES):
                     received.append(chunk)
