@@ -48,6 +48,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             password=password,
             auto_bind=False,
             check_names=False,
+            raise_exceptions=False,
             receive_timeout=settings.timeout,
         )
         try:
