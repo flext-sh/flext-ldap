@@ -18,7 +18,10 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar
 
 from flext_ldif import FlextLdifConstants
-from ldap3.core.exceptions import LDAPException as _Ldap3LDAPException
+from ldap3.core.exceptions import (
+    LDAPException as _Ldap3LDAPException,
+    LDAPResponseTimeoutError as _Ldap3ResponseTimeoutError,
+)
 
 if TYPE_CHECKING:
     from flext_ldap import t
@@ -67,6 +70,7 @@ class FlextLdapConstantsBase:
         NOT_CONNECTED = "Not connected to LDAP server"
         CONNECTION_FAILED = "Connection failed"
         UNKNOWN_ERROR = "unknown error"
+        BIND_CREDENTIALS_REQUIRED = "Account bind requires bind_dn and bind_password"
         MODIFY_ENTRY_WITHOUT_ADDITIONS = "Schema modify entry missing add operations"
 
     @unique
@@ -232,10 +236,21 @@ class FlextLdapConstantsBase:
     )
     "Boundary catch for ldap3 connect/bind: c.EXC_BROAD_IO_TYPE plus LDAPException."
 
+    EXC_TIMEOUT: ClassVar[tuple[type[Exception], ...]] = (
+        TimeoutError,
+        _Ldap3ResponseTimeoutError,
+    )
+    "No answer within the configured timeout; checked before EXC_CONNECTION."
+
     DEFAULT_SCOPE: ClassVar[SearchScope] = SearchScope.SUBTREE
 
     DEFAULT_TLS_VALIDATION: ClassVar[TlsValidation] = TlsValidation.REQUIRED
     "Certificate validation applied whenever LDAPS or STARTTLS is enabled."
+
+    PEM_CERTIFICATE_PATTERN: ClassVar[str] = (
+        r"-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----"
+    )
+    "PEM text holding at least one certificate block, as accepted for an in-memory CA."
 
     TLS_VERIFY_MODE_BY_VALIDATION: ClassVar[Mapping[TlsValidation, ssl.VerifyMode]] = (
         MappingProxyType({

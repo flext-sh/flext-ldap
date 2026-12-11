@@ -32,12 +32,37 @@ class FlextLdapProtocolsLdap:
         use_tls: bool
         tls_validate: c.Ldap.TlsValidation
         ca_certs_file: t.FilePath | None
+        ca_certs_data: t.NonEmptyStr | None
         server_name: t.NonEmptyStr | None
         bind_dn: str | None
         bind_password: str | None
         timeout: t.PositiveInt
         auto_bind: bool
         auto_range: bool
+
+    @runtime_checkable
+    class BindAnswer(FlextLdifProtocols.BaseModel, Protocol):
+        """Structural data contract projected from the owning model."""
+
+        @property
+        def accepted(self) -> bool:
+            """Whether the server accepted the bind."""
+            ...
+
+        @property
+        def code(self) -> t.NonNegativeInt:
+            """LDAP result code of the bind response."""
+            ...
+
+        @property
+        def description(self) -> str:
+            """LDAP result description of the bind response."""
+            ...
+
+        @property
+        def dn(self) -> str | None:
+            """Bind DN the server answered for."""
+            ...
 
     @runtime_checkable
     class NormalizedConfig(FlextLdifProtocols.BaseModel, Protocol):
