@@ -205,7 +205,7 @@ class TestsFlextLdapConstants(FlextTestsConstants, FlextLdapConstants):
         TLS_HOSTNAME_ERROR: Final[str] = "doesn't match"
         TLS_OPTIONS_REQUIRE_TLS_ERROR: Final[str] = "require use_ssl or use_tls"
         TLS_CA_CONTRADICTS_NONE_ERROR: Final[str] = "contradicts tls_validate"
-        TLS_CA_PEM_FIXTURE: Final[str] = "tls/test-ca.pem"
+        TLS_CA_PEM_FIXTURE: Final[str] = "tls/test-ca.pem.txt"
         BIND_PEER_HOST: Final[str] = "127.0.0.1"
         BIND_PEER_TIMEOUT_SECONDS: Final[int] = 1
         BIND_PEER_JOIN_SECONDS: Final[int] = 5
