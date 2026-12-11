@@ -41,6 +41,7 @@ class TestsFlextLdapBindAccount:
 
         """
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind((c.Tests.BIND_PEER_HOST, 0))
         listener.listen(1)
         received: list[bytes] = []
