@@ -103,7 +103,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
 
     @staticmethod
     def _release(connection: ldap3.Connection, failure: BaseException | None) -> None:
-        """Unbind the connection; a cleanup error never replaces the answer or ``failure``."""
+        """Unbind the connection; cleanup errors never replace answer."""
         try:
             _ = connection.unbind()
         except c.Ldap.EXC_CONNECTION as cleanup_error:
