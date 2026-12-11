@@ -55,23 +55,31 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             if settings.use_tls:
                 connection.open()
                 _ = connection.start_tls(read_server_info=False)
-            try:
-                _ = connection.bind(read_server_info=False)
-            except Exception as exc:
-                # CI timing: ldap3 may raise LDAPSocketReceiveError even though
-                # the server answered; use the parsed result if available.
-                if not connection.result:
-                    raise
-            answer = m.Ldap.BindAnswer.model_validate({
-                **(connection.result or {}),
-                "accepted": connection.bound,
-                "dn": user,
-            })
+            FlextLdapUtilitiesBind._bind(connection)
+            answer = FlextLdapUtilitiesBind._parse_answer(connection, user)
         except BaseException as failure:
             FlextLdapUtilitiesBind._release(connection, failure)
             raise
         FlextLdapUtilitiesBind._release(connection, None)
         return r[p.Ldap.BindAnswer].ok(value=answer)
+
+    @staticmethod
+    def _bind(connection: ldap3.Connection) -> None:
+        """Perform the bind, tolerating CI timing issues."""
+        try:
+            _ = connection.bind(read_server_info=False)
+        except Exception:
+            if not connection.result:
+                raise
+
+    @staticmethod
+    def _parse_answer(connection: ldap3.Connection, user: str) -> m.Ldap.BindAnswer:
+        """Parse the bind result into a BindAnswer."""
+        return m.Ldap.BindAnswer.model_validate({
+            **(connection.result or {}),
+            "accepted": connection.bound,
+            "dn": user,
+        })
 
     @staticmethod
     def _release(connection: ldap3.Connection, failure: BaseException | None) -> None:
