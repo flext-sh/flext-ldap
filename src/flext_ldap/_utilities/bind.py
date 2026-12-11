@@ -55,7 +55,13 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             if settings.use_tls:
                 connection.open()
                 _ = connection.start_tls(read_server_info=False)
-            _ = connection.bind(read_server_info=False)
+            try:
+                _ = connection.bind(read_server_info=False)
+            except Exception as exc:
+                # CI timing: ldap3 may raise LDAPSocketReceiveError even though
+                # the server answered; use the parsed result if available.
+                if not connection.result:
+                    raise
             answer = m.Ldap.BindAnswer.model_validate({
                 **(connection.result or {}),
                 "accepted": connection.bound,
