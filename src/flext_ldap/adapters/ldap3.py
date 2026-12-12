@@ -392,7 +392,10 @@ class FlextLdapLdap3Adapter(s[bool]):
 
         """
         return outcome.map(
-            lambda entries: m.Ldap.SearchResult(entries=entries, search_options=options)
+            lambda entries: m.Ldap.SearchResult(
+                entries=entries,
+                search_options=m.Ldap.SearchOptions.model_validate(options),
+            )
         )
 
     def _get_connection(self) -> p.Result[p.Ldap.Ldap3Connection]:

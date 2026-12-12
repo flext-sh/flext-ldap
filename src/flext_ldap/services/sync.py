@@ -188,7 +188,10 @@ class FlextLdapSync(FlextLdapOperations):
             else 0.0
         )
         sync_result = m.Ldap.MultiPhaseSyncResult(
-            phase_results=phase_results,
+            phase_results={
+                phase_name: m.Ldap.PhaseSyncResult.model_validate(phase_result)
+                for phase_name, phase_result in phase_results.items()
+            },
             total_entries=total_entries,
             total_synced=total_synced,
             total_failed=total_failed,
