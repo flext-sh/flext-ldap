@@ -103,7 +103,12 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
             )
 
         @staticmethod
-        def user_entry(dn: str, identifier: str, *, cn: str | None = None) -> p.Ldif.Entry:
+        def user_entry(
+            dn: str,
+            identifier: str,
+            *,
+            cn: str | None = None,
+        ) -> p.Ldif.Entry:
             """Build an inetOrgPerson entry for the real directory.
 
             Returns:
