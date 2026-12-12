@@ -96,7 +96,9 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
                     metadata=(
                         None
                         if metadata is None
-                        else m.Ldif.ServerMetadata.model_validate(metadata)
+                        else m.Ldif.ServerMetadata.model_validate(
+                            metadata, from_attributes=True
+                        )
                     ),
                     validation_metadata=None,
                 ),
