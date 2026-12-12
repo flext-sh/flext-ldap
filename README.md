@@ -47,6 +47,13 @@ required validation.
   [`docs/api-reference/README.md`](docs/api-reference/README.md).
 - Generated module overview:
   [`docs/api-reference/generated/overview.md`](docs/api-reference/generated/overview.md).
+- Account probes on a short-lived connection, with no rootDSE read and no server
+  detection: `ldap.bind_account(config, read_self=True)` adds, after an accepted bind, a
+  base-scope read of the bind DN on the same connection (`readable`, `not_readable`,
+  `unknown_timeout` or `unknown_cut`); `ldap.lookup_dn(config, base_dn, uid)` binds
+  anonymously and returns the DNs of `(uid=<uid>)` (at most two), the refused
+  anonymous bind, or the search failure as data. A uid holding `\ * ( )` or NUL fails
+  before any connection, because ldap3 never unescapes filter values.
 - Settings env prefix: see project `pyproject.toml` `[tool.flext]` and `FlextSettings`
   ConfigDict.
 

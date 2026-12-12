@@ -102,6 +102,8 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
     @staticmethod
     def bind_account(
         connection_config: p.Ldap.ConnectionConfig,
+        *,
+        read_self: bool = False,
     ) -> p.Result[p.Ldap.BindAnswer]:
         """Bind one account on its own connection and return the server answer.
 
@@ -117,6 +119,9 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             connection_config: Target, TLS policy (``ca_certs_file`` or the
                 in-memory ``ca_certs_data``), timeout and the ``bind_dn`` and
                 ``bind_password`` of the account.
+            read_self: After an accepted bind, base-search the bind DN on the
+                same connection; the answer's ``read_self`` is ``readable``,
+                ``not_readable``, ``unknown_timeout`` or ``unknown_cut``.
 
         Returns:
             The ``p.Result[p.Ldap.BindAnswer]``; failure carries
@@ -138,7 +143,40 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             concrete_config,
             user=concrete_config.bind_dn,
             password=concrete_config.bind_password,
+            read_self=read_self,
         )
+
+    @staticmethod
+    def lookup_dn(
+        connection_config: p.Ldap.ConnectionConfig,
+        base_dn: str,
+        uid: str,
+    ) -> p.Result[p.Ldap.DnLookup]:
+        """Resolve the DNs of ``uid`` below ``base_dn`` with an anonymous bind.
+
+        The lookup owns a short-lived connection and never reads the rootDSE
+        or schema nor detects the server type. The answer is data: the DNs
+        found (none, one or two), the refused anonymous bind (code and
+        description), or the search failure after the bind. Transport
+        failures (timeout, peer drop, TLS) fail with a typed causal exception.
+
+        Args:
+            connection_config: Target, TLS policy and timeout; credentials are
+                ignored.
+            base_dn: Subtree root of the search.
+            uid: Value of the ``uid`` attribute; one holding a backslash, ``*``,
+                a parenthesis or NUL is refused before any connection.
+
+        Returns:
+            The ``p.Result[p.Ldap.DnLookup]``.
+
+        """
+        concrete_config = (
+            connection_config
+            if isinstance(connection_config, m.Ldap.ConnectionConfig)
+            else m.Ldap.ConnectionConfig.model_validate(connection_config)
+        )
+        return u.Ldap.lookup_dn(concrete_config, base_dn=base_dn, uid=uid)
 
     def disconnect(self) -> None:
         """Close the active LDAP connection if present."""

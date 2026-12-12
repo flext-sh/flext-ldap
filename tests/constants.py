@@ -224,6 +224,28 @@ class TestsFlextLdapConstants(FlextTestsConstants, FlextLdapConstants):
         BIND_DESCRIPTION_SUCCESS: Final[str] = "success"
         BIND_UNBIND_REQUEST_TAG: Final[int] = 0x42
         BIND_REQUEST_TAG: Final[int] = 0x60
+        SEARCH_REQUEST_TAG: Final[int] = 0x63
+        SEARCH_ENTRY_TAG: Final[int] = 0x64
+        SEARCH_DONE_TAG: Final[int] = 0x65
+        BER_SEQUENCE_TAG: Final[int] = 0x30
+        BER_OCTET_STRING_TAG: Final[int] = 0x04
+        BER_INTEGER_TAG: Final[int] = 0x02
+        BER_ENUMERATED_TAG: Final[int] = 0x0A
+        # BindResponse (message id 1), code 48: anonymous access refused.
+        BIND_RESPONSE_INAPPROPRIATE_AUTH: Final[bytes] = bytes.fromhex(
+            "300c02010161070a013004000400",
+        )
+        BIND_CODE_INAPPROPRIATE_AUTH: Final[int] = 48
+        BIND_DESCRIPTION_INAPPROPRIATE_AUTH: Final[str] = "inappropriateAuthentication"
+        SEARCH_CODE_SIZE_LIMIT: Final[int] = 4
+        SEARCH_CODE_NO_SUCH_OBJECT: Final[int] = 32
+        SEARCH_CODE_INSUFFICIENT_ACCESS: Final[int] = 50
+        SEARCH_DESCRIPTION_INSUFFICIENT_ACCESS: Final[str] = "insufficientAccessRights"
+        LOOKUP_BASE_DN: Final[str] = "ou=people,dc=example,dc=test"
+        LOOKUP_UID: Final[str] = "account"
+        LOOKUP_UID_HOSTILE: Final[str] = "a*)(uid=b"
+        LOOKUP_DN_FIRST: Final[str] = "uid=account,ou=people,dc=example,dc=test"
+        LOOKUP_DN_SECOND: Final[str] = "uid=account,ou=staff,dc=example,dc=test"
         BER_SEQUENCE_HEADER_BYTES: Final[int] = 2
         BER_MESSAGE_ID_BYTES: Final[int] = 3
         BER_SHORT_FORM_LIMIT: Final[int] = 0x80

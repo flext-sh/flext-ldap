@@ -175,16 +175,42 @@ class FlextLdapProtocolsClient:
         def bind_account(
             self,
             connection_config: p.Ldap.ConnectionConfig,
+            *,
+            read_self: bool = False,
         ) -> p.Result[p.Ldap.BindAnswer]:
             """Bind one account and return the server answer as data.
 
             Args:
                 connection_config: Target, TLS policy, timeout and the account
                     ``bind_dn`` and ``bind_password``.
+                read_self: Base-search the bind DN on the same connection after
+                    an accepted bind and report the readability state.
 
             Returns:
                 Result with the bind answer (a refusal is an answer); typed
                 connection and timeout failures preserve the native cause.
+
+            """
+            ...
+
+        def lookup_dn(
+            self,
+            connection_config: p.Ldap.ConnectionConfig,
+            base_dn: str,
+            uid: str,
+        ) -> p.Result[p.Ldap.DnLookup]:
+            """Resolve the DNs of ``uid`` below ``base_dn`` anonymously, as data.
+
+            Args:
+                connection_config: Target, TLS policy and timeout.
+                base_dn: Subtree root of the search.
+                uid: ``uid`` value; one holding a backslash, ``*``, a parenthesis
+                    or NUL is refused before any connection.
+
+            Returns:
+                Result with the DNs found, the refused anonymous bind or the
+                search failure; an unsafe uid and transport failures are
+                typed failures.
 
             """
             ...
