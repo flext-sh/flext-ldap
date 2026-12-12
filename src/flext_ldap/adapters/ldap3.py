@@ -394,7 +394,9 @@ class FlextLdapLdap3Adapter(s[bool]):
         return outcome.map(
             lambda entries: m.Ldap.SearchResult(
                 entries=entries,
-                search_options=m.Ldap.SearchOptions.model_validate(options),
+                search_options=m.Ldap.SearchOptions.model_validate(
+                    options, from_attributes=True
+                ),
             )
         )
 
