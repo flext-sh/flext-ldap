@@ -84,6 +84,7 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
             if isinstance(entry_raw, m.Ldif.Entry):
                 entries.append(entry_raw)
                 continue
+            metadata = FlextLdapLdap3ResultConverter.extract_metadata(entry_raw)
             entries.append(
                 m.Ldif.Entry(
                     dn=FlextLdapLdap3ResultConverter.extract_dn(entry_raw),
@@ -92,7 +93,11 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
                     ),
                     changetype=None,
                     domain_events=[],
-                    metadata=FlextLdapLdap3ResultConverter.extract_metadata(entry_raw),
+                    metadata=(
+                        None
+                        if metadata is None
+                        else m.Ldif.ServerMetadata.model_validate(metadata)
+                    ),
                     validation_metadata=None,
                 ),
             )
