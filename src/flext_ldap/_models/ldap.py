@@ -177,6 +177,36 @@ class FlextLdapModelsFlextLdap:
                 str | None,
                 m.Field(description="Bind DN the server answered for"),
             ] = None
+            read_self: Annotated[
+                c.Ldap.ReadSelfState | None,
+                m.Field(
+                    description=(
+                        "Whether the accepted account could read its own entry on "
+                        "the bind connection; unset when not requested or refused"
+                    ),
+                ),
+            ] = None
+
+        class DnLookup(m.BaseModel):
+            """Outcome of one anonymous uid lookup, refusal and failure included."""
+
+            model_config = m.ConfigDict(frozen=True, extra="ignore")
+            status: Annotated[
+                c.Ldap.DnLookupStatus,
+                m.Field(description="Outcome class of the lookup"),
+            ]
+            dns: Annotated[
+                tuple[str, ...],
+                m.Field(description="DNs found: none, one, or two (ambiguous)"),
+            ] = ()
+            code: Annotated[
+                t.NonNegativeInt,
+                m.Field(description="LDAP result code of the deciding response"),
+            ]
+            description: Annotated[
+                str,
+                m.Field(description="LDAP result description of the deciding response"),
+            ]
 
         class NormalizedConfig(m.BaseModel):
             """Configuration for normalized SearchOptions factory."""

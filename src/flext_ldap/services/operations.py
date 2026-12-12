@@ -353,10 +353,11 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         return self._ensure_adapter().is_user_attribute(attribute)
 
     def rdn_filter(self, dns: t.StrSequence) -> p.Result[str]:
-        """Delegate native filter escaping to the protocol adapter.
+        """Delegate the grouped RDN filter to the protocol adapter.
 
         Returns:
-            The grouped request filter or its original failure.
+            The grouped request filter or its original failure, including an
+            RDN value that cannot be placed in a filter.
 
         """
         return self._ensure_adapter().rdn_filter(dns)

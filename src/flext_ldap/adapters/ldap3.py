@@ -14,7 +14,6 @@ from itertools import starmap
 from typing import ClassVar, override
 
 from ldap3 import Server
-from ldap3.utils.conv import escape_filter_chars
 
 from flext_ldap import c, e, m, p, r, s, t, u
 from flext_ldap.adapters import FlextLdapEntryAdapter
@@ -171,10 +170,14 @@ class FlextLdapLdap3Adapter(s[bool]):
 
     @staticmethod
     def rdn_filter(dns: t.StrSequence) -> p.Result[str]:
-        """Build an RFC 4515 OR of native decoded RDN conjunctions.
+        """Build an OR of native decoded RDN conjunctions.
+
+        Values are placed in the filter as decoded, because ldap3 never
+        unescapes assertion values; a value that cannot be placed safely
+        fails instead of being escaped.
 
         Returns:
-            The filter or the first invalid DN/RDN.
+            The filter or the first invalid DN/RDN or unsafe RDN value.
 
         """
         terms: list[str] = []
@@ -182,7 +185,13 @@ class FlextLdapLdap3Adapter(s[bool]):
             rdn = u.Ldif.parse_rdn(u.Ldif.split(dn)[0])
             if rdn.failure:
                 return r[str].from_failure(rdn)
-            pairs = [f"({a}={escape_filter_chars(v)})" for a, v in rdn.value]
+            checked = [
+                (a, u.Ldap.filter_value(v)) for a, v in rdn.value
+            ]
+            unsafe = next((v for _, v in checked if v.failure), None)
+            if unsafe is not None:
+                return r[str].from_failure(unsafe)
+            pairs = [f"({a}={v.value})" for a, v in checked]
             terms.append(pairs[0] if len(pairs) == 1 else "(&" + "".join(pairs) + ")")
         return r[str].ok("(|" + "".join(terms) + ")")
 

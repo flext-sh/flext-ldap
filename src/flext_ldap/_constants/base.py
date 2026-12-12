@@ -44,6 +44,7 @@ class FlextLdapConstantsBase:
         """LDAP operation name constants."""
 
         CONNECT = "connect"
+        SEARCH = "search"
         LDAP3_TO_LDIF_ENTRY = "ldap3_to_ldif_entry"
         LDIF_ENTRY_TO_LDAP3_ATTRIBUTES = "ldif_entry_to_ldap3_attributes"
         BIND = "bind"
@@ -60,8 +61,26 @@ class FlextLdapConstantsBase:
         SUCCESS = 0
         OPERATIONS_ERROR = 1
         PROTOCOL_ERROR = 2
+        SIZE_LIMIT_EXCEEDED = 4
         REFERRAL = 10
         NO_SUCH_OBJECT = 32
+
+    @unique
+    class ReadSelfState(StrEnum):
+        """Whether an accepted account could read its own entry after binding."""
+
+        READABLE = "readable"
+        NOT_READABLE = "not_readable"
+        UNKNOWN_TIMEOUT = "unknown_timeout"
+        UNKNOWN_CUT = "unknown_cut"
+
+    @unique
+    class DnLookupStatus(StrEnum):
+        """Outcome class of an anonymous DN lookup."""
+
+        FOUND = "found"
+        BIND_REFUSED = "bind_refused"
+        SEARCH_FAILED = "search_failed"
 
     @unique
     class ErrorMessage(StrEnum):
@@ -179,6 +198,21 @@ class FlextLdapConstantsBase:
     DEFAULT_USE_SSL: ClassVar[bool] = False
     DEFAULT_USE_TLS: ClassVar[bool] = False
     ALL_ENTRIES_FILTER: ClassVar[str] = "(objectClass=*)"
+    UID_FILTER_TEMPLATE: ClassVar[str] = "(uid={uid})"
+    "Equality filter on uid; the value is validated, never escaped, before use."
+    FILTER_VALUE_FORBIDDEN_CHARS: ClassVar[frozenset[str]] = frozenset({
+        "\\",
+        "*",
+        "(",
+        ")",
+        "\x00",
+    })
+    """Characters RFC 4515 escapes in a filter value; ldap3 never unescapes them.
+
+    A value holding one cannot match what it names, so it is refused instead.
+    """
+    DN_LOOKUP_SIZE_LIMIT: ClassVar[int] = 2
+    "Two answers are enough to tell a unique uid from an ambiguous one."
     UNKNOWN_CATEGORY: ClassVar[str] = "unknown"
     EXAMPLE_BASE_DN: ClassVar[str] = "dc=example,dc=com"
     MULTI_PHASE_PARAM_COUNT: ClassVar[int] = 5

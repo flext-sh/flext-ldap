@@ -33,13 +33,17 @@ class TestsFlextLdapBindAccount:
         *,
         reply: bytes | None,
         close_on_accept: bool = False,
+        search_replies: Sequence[Sequence[bytes] | None] = (),
     ) -> Generator[tuple[int, Sequence[bytes]]]:
         """Serve one loopback connection and record what the client sent.
 
         Every complete request message is parsed from the stream; the first
         bind request is answered with ``reply`` carrying the request's own
-        message id, exactly as a real server echoes it. Partially received
-        messages are never answered.
+        message id, exactly as a real server echoes it. Each search request
+        takes the next scripted answer from ``search_replies``: the BER
+        messages to send (each echoing the request id), or ``None`` to cut
+        the connection; with none left the peer stays silent. Partially
+        received messages are never answered.
 
         Yields:
             The listening port and the byte chunks received from the client.
@@ -58,6 +62,7 @@ class TestsFlextLdapBindAccount:
                     return
                 buffer = b""
                 answered = False
+                scripted = list(search_replies)
                 while chunk := connection.recv(c.Tests.BIND_PEER_RECV_BYTES):
                     received.append(chunk)
                     buffer += chunk
@@ -65,14 +70,21 @@ class TestsFlextLdapBindAccount:
                         message := TestsFlextLdapBindAccount._take_message(buffer)
                     ) is not None:
                         buffer = buffer[len(message) :]
-                        is_bind = (
-                            message[
-                                TestsFlextLdapBindAccount._operation_offset(
-                                    message,
+                        tag = message[
+                            TestsFlextLdapBindAccount._operation_offset(message)
+                        ]
+                        is_bind = tag == c.Tests.BIND_REQUEST_TAG
+                        if tag == c.Tests.SEARCH_REQUEST_TAG and scripted:
+                            scripted_answer = scripted.pop(0)
+                            if scripted_answer is None:
+                                return
+                            for part in scripted_answer:
+                                connection.sendall(
+                                    TestsFlextLdapBindAccount._with_message_id(
+                                        part,
+                                        TestsFlextLdapBindAccount._message_id(message),
+                                    ),
                                 )
-                            ]
-                            == c.Tests.BIND_REQUEST_TAG
-                        )
                         if reply is not None and is_bind and not answered:
                             answered = True
                             connection.sendall(
@@ -87,7 +99,15 @@ class TestsFlextLdapBindAccount:
         try:
             yield listener.getsockname()[1], received
         finally:
-            listener.close()
+            # A client that never connected leaves the peer blocked in accept();
+            # an empty connection ends it at once instead of waiting the join.
+            try:
+                socket.create_connection(
+                    listener.getsockname(),
+                    timeout=c.Tests.BIND_PEER_TIMEOUT_SECONDS,
+                ).close()
+            finally:
+                listener.close()
             worker.join(timeout=c.Tests.BIND_PEER_JOIN_SECONDS)
 
     @staticmethod
@@ -246,6 +266,284 @@ class TestsFlextLdapBindAccount:
             messages[1][c.Tests.BER_MESSAGE_ID_BYTES + 2],
             eq=c.Tests.BIND_UNBIND_REQUEST_TAG,
         )
+
+    @staticmethod
+    def _ber(tag: int, content: bytes) -> bytes:
+        """Wrap ``content`` in one short-form BER element.
+
+        Returns:
+            The encoded element.
+
+        """
+        return bytes([tag, len(content)]) + content
+
+    @staticmethod
+    def _search_entry(dn: str) -> bytes:
+        """Encode a SearchResultEntry for ``dn`` with no attributes.
+
+        Returns:
+            The LDAP message bytes (message id patched by the peer).
+
+        """
+        ber = TestsFlextLdapBindAccount._ber
+        body = ber(c.Tests.BER_OCTET_STRING_TAG, dn.encode()) + ber(
+            c.Tests.BER_SEQUENCE_TAG,
+            b"",
+        )
+        return ber(
+            c.Tests.BER_SEQUENCE_TAG,
+            ber(c.Tests.BER_INTEGER_TAG, b"\x01")
+            + ber(c.Tests.SEARCH_ENTRY_TAG, body),
+        )
+
+    @staticmethod
+    def _search_done(code: int, description: str = "") -> bytes:
+        """Encode a SearchResultDone carrying ``code``.
+
+        Returns:
+            The LDAP message bytes (message id patched by the peer).
+
+        """
+        ber = TestsFlextLdapBindAccount._ber
+        body = (
+            ber(c.Tests.BER_ENUMERATED_TAG, bytes([code]))
+            + ber(c.Tests.BER_OCTET_STRING_TAG, b"")
+            + ber(c.Tests.BER_OCTET_STRING_TAG, description.encode())
+        )
+        return ber(
+            c.Tests.BER_SEQUENCE_TAG,
+            ber(c.Tests.BER_INTEGER_TAG, b"\x01") + ber(c.Tests.SEARCH_DONE_TAG, body),
+        )
+
+    def _read_self(
+        self,
+        search_replies: Sequence[Sequence[bytes] | None],
+    ) -> c.Ldap.ReadSelfState | None:
+        """Bind with ``read_self`` against a peer scripted with ``search_replies``.
+
+        Returns:
+            The ``read_self`` state of the accepted answer.
+
+        """
+        with self._peer(
+            reply=c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=search_replies,
+        ) as (port, _):
+            answer = ldap.bind_account(self._config(port), read_self=True).value
+        u.Tests.that(answer.accepted, eq=True)
+        return answer.read_self
+
+    def test_read_self_readable(self) -> None:
+        """The server returning the bind DN entry reports ``readable``."""
+        state = self._read_self([
+            [
+                self._search_entry(c.Tests.BIND_USER_DN),
+                self._search_done(0),
+            ],
+        ])
+
+        u.Tests.that(state, eq=c.Ldap.ReadSelfState.READABLE)
+
+    def test_read_self_not_readable(self) -> None:
+        """A search answered without the entry reports ``not_readable``."""
+        state = self._read_self([
+            [self._search_done(c.Tests.SEARCH_CODE_NO_SUCH_OBJECT)],
+        ])
+
+        u.Tests.that(state, eq=c.Ldap.ReadSelfState.NOT_READABLE)
+
+    def test_read_self_unknown_timeout(self) -> None:
+        """A search that never gets an answer reports ``unknown_timeout``."""
+        state = self._read_self([])
+
+        u.Tests.that(state, eq=c.Ldap.ReadSelfState.UNKNOWN_TIMEOUT)
+
+    def test_read_self_unknown_cut(self) -> None:
+        """A connection dropped during the search reports ``unknown_cut``."""
+        state = self._read_self([None])
+
+        u.Tests.that(state, eq=c.Ldap.ReadSelfState.UNKNOWN_CUT)
+
+    def test_read_self_is_opt_in_and_skipped_when_refused(self) -> None:
+        """No read_self without the option, and none after a refused bind."""
+        with self._peer(reply=c.Tests.BIND_RESPONSE_SUCCESS) as (port, received):
+            plain = ldap.bind_account(self._config(port)).value
+        with self._peer(reply=c.Tests.BIND_RESPONSE_INVALID_CREDENTIALS) as (port, _):
+            refused = ldap.bind_account(self._config(port), read_self=True).value
+
+        u.Tests.that(plain.read_self, none=True)
+        u.Tests.that(refused.accepted, eq=False)
+        u.Tests.that(refused.read_self, none=True)
+        u.Tests.that(len(self._messages(b"".join(received))), eq=2)
+
+    @staticmethod
+    def _anonymous(port: int) -> p.Ldap.ConnectionConfig:
+        """Build the credential-free configuration for the loopback peer.
+
+        Returns:
+            The resulting ``m.Ldap.ConnectionConfig``.
+
+        """
+        return m.Ldap.ConnectionConfig(
+            host=c.Tests.BIND_PEER_HOST,
+            port=port,
+            timeout=c.Tests.BIND_PEER_TIMEOUT_SECONDS,
+        )
+
+    def test_lookup_dn_returns_the_dns_found(self) -> None:
+        """Zero, one and two entries come back as the DN list."""
+        for entries in (
+            (),
+            (c.Tests.LOOKUP_DN_FIRST,),
+            (c.Tests.LOOKUP_DN_FIRST, c.Tests.LOOKUP_DN_SECOND),
+        ):
+            with self._peer(
+                reply=c.Tests.BIND_RESPONSE_SUCCESS,
+                search_replies=[
+                    [*(self._search_entry(dn) for dn in entries), self._search_done(0)],
+                ],
+            ) as (port, _):
+                answer = ldap.lookup_dn(
+                    self._anonymous(port),
+                    c.Tests.LOOKUP_BASE_DN,
+                    c.Tests.LOOKUP_UID,
+                ).value
+
+            u.Tests.that(answer.status, eq=c.Ldap.DnLookupStatus.FOUND)
+            u.Tests.that(answer.dns, eq=entries)
+
+    def test_lookup_dn_size_limit_still_answers_with_two_dns(self) -> None:
+        """A server cutting at the size limit still yields the two DNs found."""
+        with self._peer(
+            reply=c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=[
+                [
+                    self._search_entry(c.Tests.LOOKUP_DN_FIRST),
+                    self._search_entry(c.Tests.LOOKUP_DN_SECOND),
+                    self._search_done(c.Tests.SEARCH_CODE_SIZE_LIMIT),
+                ],
+            ],
+        ) as (port, _):
+            answer = ldap.lookup_dn(
+                self._anonymous(port),
+                c.Tests.LOOKUP_BASE_DN,
+                c.Tests.LOOKUP_UID,
+            ).value
+
+        u.Tests.that(answer.status, eq=c.Ldap.DnLookupStatus.FOUND)
+        u.Tests.that(len(answer.dns), eq=c.Ldap.DN_LOOKUP_SIZE_LIMIT)
+
+    def test_lookup_dn_refused_anonymous_bind_is_data(self) -> None:
+        """A refused anonymous bind keeps its code and description, no search."""
+        with self._peer(reply=c.Tests.BIND_RESPONSE_INAPPROPRIATE_AUTH) as (
+            port,
+            received,
+        ):
+            result = ldap.lookup_dn(
+                self._anonymous(port),
+                c.Tests.LOOKUP_BASE_DN,
+                c.Tests.LOOKUP_UID,
+            )
+
+        u.Tests.that(result.success, eq=True)
+        u.Tests.that(result.value.status, eq=c.Ldap.DnLookupStatus.BIND_REFUSED)
+        u.Tests.that(result.value.code, eq=c.Tests.BIND_CODE_INAPPROPRIATE_AUTH)
+        u.Tests.that(
+            result.value.description,
+            eq=c.Tests.BIND_DESCRIPTION_INAPPROPRIATE_AUTH,
+        )
+        u.Tests.that(result.value.dns, eq=())
+        sent = [
+            message[self._operation_offset(message)]
+            for message in self._messages(b"".join(received))
+        ]
+        u.Tests.that(c.Tests.SEARCH_REQUEST_TAG in sent, eq=False)
+
+    def test_lookup_dn_search_failure_is_data(self) -> None:
+        """A search the server refuses after the bind is an answer, not an error."""
+        with self._peer(
+            reply=c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=[
+                [
+                    self._search_done(
+                        c.Tests.SEARCH_CODE_INSUFFICIENT_ACCESS,
+                        c.Tests.SEARCH_DESCRIPTION_INSUFFICIENT_ACCESS,
+                    ),
+                ],
+            ],
+        ) as (port, _):
+            result = ldap.lookup_dn(
+                self._anonymous(port),
+                c.Tests.LOOKUP_BASE_DN,
+                c.Tests.LOOKUP_UID,
+            )
+
+        u.Tests.that(result.success, eq=True)
+        u.Tests.that(result.value.status, eq=c.Ldap.DnLookupStatus.SEARCH_FAILED)
+        u.Tests.that(result.value.code, eq=c.Tests.SEARCH_CODE_INSUFFICIENT_ACCESS)
+        u.Tests.that(result.value.dns, eq=())
+
+    def test_lookup_dn_sends_only_bind_search_unbind_with_the_plain_uid(self) -> None:
+        """No detection or rootDSE read; the plain uid reaches the wire as given."""
+        with self._peer(
+            reply=c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=[[self._search_done(0)]],
+        ) as (port, received):
+            result = ldap.lookup_dn(
+                self._anonymous(port),
+                c.Tests.LOOKUP_BASE_DN,
+                c.Tests.LOOKUP_UID,
+            )
+
+        stream = b"".join(received)
+        tags = [
+            message[self._operation_offset(message)]
+            for message in self._messages(stream)
+        ]
+        u.Tests.that(result.success, eq=True)
+        u.Tests.that(
+            tags,
+            eq=[
+                c.Tests.BIND_REQUEST_TAG,
+                c.Tests.SEARCH_REQUEST_TAG,
+                c.Tests.BIND_UNBIND_REQUEST_TAG,
+            ],
+        )
+        u.Tests.that(c.Tests.LOOKUP_UID.encode() in stream, eq=True)
+
+    def test_lookup_dn_refuses_a_hostile_uid_before_any_search(self) -> None:
+        """A uid with a filter-special character fails typed; no request is sent."""
+        hostile = (
+            c.Tests.LOOKUP_UID_HOSTILE,
+            *(
+                f"{c.Tests.LOOKUP_UID}{char}{c.Tests.LOOKUP_UID}"
+                for char in sorted(c.Ldap.FILTER_VALUE_FORBIDDEN_CHARS)
+            ),
+        )
+        with self._peer(
+            reply=c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=[[self._search_done(0)]],
+        ) as (port, received):
+            results = [
+                ldap.lookup_dn(self._anonymous(port), c.Tests.LOOKUP_BASE_DN, uid)
+                for uid in hostile
+            ]
+
+        for result in results:
+            u.Tests.that(result.failure, eq=True)
+        u.Tests.that(b"".join(received), eq=b"")
+
+    def test_lookup_dn_timeout_is_typed(self) -> None:
+        """A peer that never answers the bind fails as a typed timeout."""
+        with self._peer(reply=None) as (port, _):
+            result = ldap.lookup_dn(
+                self._anonymous(port),
+                c.Tests.LOOKUP_BASE_DN,
+                c.Tests.LOOKUP_UID,
+            )
+
+        u.Tests.that(result.failure, eq=True)
+        u.Tests.that(isinstance(result.exception, e.FlextTimeoutError), eq=True)
 
     @staticmethod
     def test_missing_credentials_fail_before_any_connection() -> None:
