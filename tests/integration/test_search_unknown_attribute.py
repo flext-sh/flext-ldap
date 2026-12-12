@@ -34,23 +34,7 @@ class TestsFlextLdapSearchUnknownAttribute:
         base_dn = str(ldap_container["base_dn"])
         identifier = f"flext-ldap-unknown-attr-{uuid4().hex}"
         dn = f"uid={identifier},{base_dn}"
-        entry = m.Ldif.Entry(
-            dn=m.Ldif.DN(value=dn),
-            attributes=m.Ldif.Attributes.model_validate({
-                "attributes": {
-                    "objectClass": list(c.Tests.ADD_WRAPPER_OBJECT_CLASSES),
-                    "uid": [identifier],
-                    "cn": [identifier],
-                    "sn": [identifier],
-                },
-                "attribute_metadata": {},
-                "metadata": None,
-            }),
-            changetype=None,
-            metadata=None,
-            validation_metadata=None,
-            domain_events=[],
-        )
+        entry = u.Tests.user_entry(dn, identifier)
         tm.ok(ldap.connect(conn_config))
         try:
             tm.ok(ldap.add(entry))
