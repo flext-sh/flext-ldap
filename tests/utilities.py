@@ -103,6 +103,33 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
             )
 
         @staticmethod
+        def user_entry(dn: str, identifier: str, *, cn: str | None = None) -> p.Ldif.Entry:
+            """Build an inetOrgPerson entry for the real directory.
+
+            Returns:
+                The entry with ``uid``/``sn`` set to ``identifier`` and ``cn``
+                defaulting to it.
+
+            """
+            return m.Ldif.Entry(
+                dn=m.Ldif.DN(value=dn),
+                attributes=m.Ldif.Attributes.model_validate({
+                    "attributes": {
+                        "objectClass": list(c.Tests.ADD_WRAPPER_OBJECT_CLASSES),
+                        "uid": [identifier],
+                        "cn": [cn if cn is not None else identifier],
+                        "sn": [identifier],
+                    },
+                    "attribute_metadata": {},
+                    "metadata": None,
+                }),
+                changetype=None,
+                metadata=None,
+                validation_metadata=None,
+                domain_events=[],
+            )
+
+        @staticmethod
         def create_tls_connection_config(
             *,
             ca_file_var: str,
