@@ -10,6 +10,7 @@ from __future__ import annotations
 from flext_ldif import FlextLdifUtilities
 
 from flext_ldap._utilities import (
+    FlextLdapUtilitiesBind,
     FlextLdapUtilitiesComparison,
     FlextLdapUtilitiesConversion,
     FlextLdapUtilitiesRootDse,
@@ -27,6 +28,7 @@ class FlextLdapUtilities(FlextLdifUtilities):
         FlextLdapUtilitiesRootDse,
         FlextLdapUtilitiesServer,
         FlextLdapUtilitiesValidation,
+        FlextLdapUtilitiesBind,
     ):
         """LDAP-specific utility namespace."""
 

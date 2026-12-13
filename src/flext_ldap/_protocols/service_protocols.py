@@ -221,6 +221,11 @@ class FlextLdapProtocolsService:
             ...
 
         @property
+        def ca_certs_data(self) -> str | None:
+            """The trusted CA bundle text held in memory."""
+            ...
+
+        @property
         def sni(self) -> str | None:
             """The server name sent through Server Name Indication."""
             ...

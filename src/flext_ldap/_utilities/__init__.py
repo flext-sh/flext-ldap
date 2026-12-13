@@ -13,6 +13,7 @@ from flext_core.lazy import install_lazy_exports
 
 if TYPE_CHECKING:
     from flext_ldap._utilities.base import FlextLdapUtilitiesBase
+    from flext_ldap._utilities.bind import FlextLdapUtilitiesBind
     from flext_ldap._utilities.comparison import FlextLdapUtilitiesComparison
     from flext_ldap._utilities.conversion import FlextLdapUtilitiesConversion
     from flext_ldap._utilities.detection import FlextLdapUtilitiesDetection
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 
 __all__: tuple[str, ...] = (
     "FlextLdapUtilitiesBase",
+    "FlextLdapUtilitiesBind",
     "FlextLdapUtilitiesComparison",
     "FlextLdapUtilitiesConversion",
     "FlextLdapUtilitiesDetection",
@@ -38,6 +40,7 @@ install_lazy_exports(
     globals(),
     {
         "FlextLdapUtilitiesBase": ".base",
+        "FlextLdapUtilitiesBind": ".bind",
         "FlextLdapUtilitiesComparison": ".comparison",
         "FlextLdapUtilitiesConversion": ".conversion",
         "FlextLdapUtilitiesDetection": ".detection",
@@ -48,6 +51,7 @@ install_lazy_exports(
     },
     public_exports=__all__,
     deferred_members=(
+        "FlextLdapUtilitiesBind",
         "FlextLdapUtilitiesComparison",
         "FlextLdapUtilitiesConversion",
         "FlextLdapUtilitiesDetection",
