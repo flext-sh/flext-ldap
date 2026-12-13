@@ -15,12 +15,7 @@ if TYPE_CHECKING:
     from flext_ldap._constants.base import FlextLdapConstantsBase
 
 
-__all__: tuple[str, ...] = ("FlextLdapConstantsBase",)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {"FlextLdapConstantsBase": ".base"}
+__all__ = ("FlextLdapConstantsBase",)
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {"FlextLdapConstantsBase": ".base"},
-    public_exports=__all__,
-    deferred_members=("FlextLdapConstantsBase",),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

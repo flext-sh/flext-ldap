@@ -41,32 +41,6 @@ def _ou_entry(dn: str, ou: str) -> p.Ldif.Entry:
     )
 
 
-def _user_entry(dn: str, identifier: str, *, cn: str) -> p.Ldif.Entry:
-    """Build an inetOrgPerson entry for the real directory.
-
-    Returns:
-        The resulting ``m.Ldif.Entry``.
-
-    """
-    return m.Ldif.Entry(
-        dn=m.Ldif.DN(value=dn),
-        attributes=m.Ldif.Attributes.model_validate({
-            "attributes": {
-                "objectClass": list(c.Tests.ADD_WRAPPER_OBJECT_CLASSES),
-                "uid": [identifier],
-                "cn": [cn],
-                "sn": [identifier],
-            },
-            "attribute_metadata": {},
-            "metadata": None,
-        }),
-        changetype=None,
-        metadata=None,
-        validation_metadata=None,
-        domain_events=[],
-    )
-
-
 def _modify_add_entry(dn: str, attribute: str, value: str) -> p.Ldif.Entry:
     """Build a ``changetype: modify`` entry adding one attribute value.
 
@@ -125,7 +99,7 @@ class TestsFlextLdapSubtreeDeleteIntegration:
             tm.ok(ldap.add(_ou_entry(root_dn, token)))
             tm.ok(ldap.add(_ou_entry(child_dn, "leaf")))
             identifier = f"st-{uuid4().hex[:8]}"
-            tm.ok(ldap.add(_user_entry(leaf_dn, identifier, cn="Stored Name")))
+            tm.ok(ldap.add(u.Tests.user_entry(leaf_dn, identifier, cn="Stored Name")))
 
             result = ldap.delete_subtree(root_dn)
 
@@ -178,15 +152,15 @@ class TestsFlextLdapPlanUpsertIntegration:
         identifier = f"pl-{uuid4().hex[:8]}"
         stored_dn = f"uid={identifier},{base_dn}"
         new_dn = f"uid=planned-{identifier},{base_dn}"
-        stored = _user_entry(stored_dn, identifier, cn="Stored Name")
+        stored = u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
         tm.ok(ldap.connect(conn_config))
         try:
             tm.ok(ldap.add(stored))
 
             plan_result = ldap.plan_upsert([
                 stored,
-                _user_entry(stored_dn, identifier, cn="Desired Name"),
-                _user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
+                u.Tests.user_entry(stored_dn, identifier, cn="Desired Name"),
+                u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
             ])
 
             tm.ok(plan_result)
@@ -237,10 +211,10 @@ class TestsFlextLdapPlanUpsertIntegration:
         stored_dn = f"uid={identifier},{base_dn}"
         new_dn = f"uid=planned-{identifier},{base_dn}"
         description = f"planned {identifier}"
-        stored = _user_entry(stored_dn, identifier, cn="Stored Name")
+        stored = u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
         batch = [
             stored,
-            _user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
+            u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
             _modify_add_entry(stored_dn, "description", description),
         ]
         tm.ok(ldap.connect(conn_config))
@@ -299,7 +273,7 @@ class TestsFlextLdapFindEntryIntegration:
         stored_dn = f"uid={identifier},{base_dn}"
         tm.ok(ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(_user_entry(stored_dn, identifier, cn="Found Name")))
+            tm.ok(ldap.add(u.Tests.user_entry(stored_dn, identifier, cn="Found Name")))
             tm.that(_attribute_values(stored_dn, "cn"), eq=["Found Name"])
         finally:
             _ = ldap.delete(stored_dn)

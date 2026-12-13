@@ -88,7 +88,7 @@ BaseSettings with environment variable support.
 
 ### Configuration Hierarchy
 
-```python
+```text
 from flext_ldap import FlextLdapSettings
 
 # 1. Default configuration
@@ -161,7 +161,7 @@ export FLEXT_LDAP_RECEIVE_TIMEOUT=30
 
 Create `ldap_config.py`:
 
-```python
+```text
 from Flext_ldap import FlextLdapSettings
 
 # Production configuration
@@ -191,7 +191,7 @@ DEVELOPMENT_CONFIG = FlextLdapSettings(
 
 ### Environment-Specific Configuration
 
-````python
+```text
 from __future__ import annotations
 
 from collections.abc import (
@@ -243,7 +243,7 @@ FLEXT_LDAP_BASE_DN=dc=example,dc=com
 # Connection settings
 FLEXT_LDAP_TIMEOUT=30
 FLEXT_LDAP_POOL_SIZE=5
-````
+```
 
 ### Docker Compose
 
@@ -281,7 +281,7 @@ docker run -d \
 
 ### Test Configuration
 
-```python
+```text
 from Flext_ldap import FlextLdapSettings
 
 TEST_CONFIG = FlextLdapSettings(
@@ -302,7 +302,7 @@ TEST_CONFIG = FlextLdapSettings(
 
 ### Validating Configuration
 
-```python
+```text
 from __future__ import annotations
 
 from collections.abc import (
@@ -357,7 +357,7 @@ run(validate_config())
 
 ### Credential Management
 
-```python
+```text
 # Use environment variables for secrets
 import os
 
@@ -370,7 +370,7 @@ settings = FlextLdapSettings(
 
 ### SSL/TLS Configuration
 
-```python
+```text
 settings = FlextLdapSettings(
     host="ldap.example.com",
     port=FlextConstants.LDAPS_DEFAULT_PORT,

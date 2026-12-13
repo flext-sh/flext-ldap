@@ -13,6 +13,7 @@ from flext_core.lazy import install_lazy_exports
 
 if TYPE_CHECKING:
     from flext_ldap._utilities.base import FlextLdapUtilitiesBase
+    from flext_ldap._utilities.bind import FlextLdapUtilitiesBind
     from flext_ldap._utilities.comparison import FlextLdapUtilitiesComparison
     from flext_ldap._utilities.conversion import FlextLdapUtilitiesConversion
     from flext_ldap._utilities.detection import FlextLdapUtilitiesDetection
@@ -22,8 +23,20 @@ if TYPE_CHECKING:
     from flext_ldap._utilities.validation import FlextLdapUtilitiesValidation
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapUtilitiesBase": ".base",
+    "FlextLdapUtilitiesBind": ".bind",
+    "FlextLdapUtilitiesComparison": ".comparison",
+    "FlextLdapUtilitiesConversion": ".conversion",
+    "FlextLdapUtilitiesDetection": ".detection",
+    "FlextLdapUtilitiesNormalization": ".normalization",
+    "FlextLdapUtilitiesRootDse": ".root_dse",
+    "FlextLdapUtilitiesServer": ".server",
+    "FlextLdapUtilitiesValidation": ".validation",
+}
+__all__ = (
     "FlextLdapUtilitiesBase",
+    "FlextLdapUtilitiesBind",
     "FlextLdapUtilitiesComparison",
     "FlextLdapUtilitiesConversion",
     "FlextLdapUtilitiesDetection",
@@ -33,27 +46,4 @@ __all__: tuple[str, ...] = (
     "FlextLdapUtilitiesValidation",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapUtilitiesBase": ".base",
-        "FlextLdapUtilitiesComparison": ".comparison",
-        "FlextLdapUtilitiesConversion": ".conversion",
-        "FlextLdapUtilitiesDetection": ".detection",
-        "FlextLdapUtilitiesNormalization": ".normalization",
-        "FlextLdapUtilitiesRootDse": ".root_dse",
-        "FlextLdapUtilitiesServer": ".server",
-        "FlextLdapUtilitiesValidation": ".validation",
-    },
-    public_exports=__all__,
-    deferred_members=(
-        "FlextLdapUtilitiesComparison",
-        "FlextLdapUtilitiesConversion",
-        "FlextLdapUtilitiesDetection",
-        "FlextLdapUtilitiesNormalization",
-        "FlextLdapUtilitiesRootDse",
-        "FlextLdapUtilitiesServer",
-        "FlextLdapUtilitiesValidation",
-    ),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

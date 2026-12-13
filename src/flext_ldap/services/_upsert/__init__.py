@@ -15,11 +15,9 @@ if TYPE_CHECKING:
     from flext_ldap.services._upsert.handler import FlextLdapServicesUpsertHandler
 
 
-__all__: tuple[str, ...] = ("FlextLdapServicesUpsertHandler",)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapServicesUpsertHandler": ".handler",
+}
+__all__ = ("FlextLdapServicesUpsertHandler",)
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {"FlextLdapServicesUpsertHandler": ".handler"},
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

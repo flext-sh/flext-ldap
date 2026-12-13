@@ -62,14 +62,17 @@ class FlextLdapUtilitiesServer(FlextLdapUtilitiesBase):
     @staticmethod
     def create_connection_server(
         settings: p.Ldap.ConnectionConfig,
+        *,
+        get_info: c.Ldap.Ldap3GetInfo = c.Ldap.Ldap3GetInfo.ALL,
     ) -> p.Ldap.Ldap3TlsServer:
         """Create the ldap3 Server for a connection configuration.
 
         LDAPS and StartTLS always carry an explicit TLS policy: the peer
-        certificate is verified against ``ca_certs_file`` (or the system trust
-        store) and the certificate must match ``host`` or ``server_name``
-        unless ``tls_validate`` is the explicit ``NONE`` mode. No network call
-        happens during construction.
+        certificate is verified against ``ca_certs_file`` or the in-memory PEM
+        ``ca_certs_data`` (or the system trust store) and the certificate must
+        match ``host`` or ``server_name`` unless ``tls_validate`` is the
+        explicit ``NONE`` mode. ``get_info`` selects what the server object
+        would read after a bind. No network call happens during construction.
 
         Returns:
             The resulting ``p.Ldap.Ldap3TlsServer``.
@@ -84,6 +87,7 @@ class FlextLdapUtilitiesServer(FlextLdapUtilitiesBase):
                     if settings.ca_certs_file is None
                     else str(settings.ca_certs_file)
                 ),
+                ca_certs_data=settings.ca_certs_data,
                 valid_names=(
                     None if settings.server_name is None else [settings.server_name]
                 ),
@@ -95,7 +99,7 @@ class FlextLdapUtilitiesServer(FlextLdapUtilitiesBase):
             use_ssl=settings.use_ssl,
             tls=tls,
             connect_timeout=settings.timeout,
-            get_info=FlextLdapUtilitiesServer.resolve_get_info(c.Ldap.Ldap3GetInfo.ALL),
+            get_info=FlextLdapUtilitiesServer.resolve_get_info(get_info),
         )
         return server
 

@@ -172,6 +172,23 @@ class FlextLdapProtocolsClient:
             """
             ...
 
+        def bind_account(
+            self,
+            connection_config: p.Ldap.ConnectionConfig,
+        ) -> p.Result[p.Ldap.BindAnswer]:
+            """Bind one account and return the server answer as data.
+
+            Args:
+                connection_config: Target, TLS policy, timeout and the account
+                    ``bind_dn`` and ``bind_password``.
+
+            Returns:
+                Result with the bind answer (a refusal is an answer); typed
+                connection and timeout failures preserve the native cause.
+
+            """
+            ...
+
         def __enter__(self) -> Self:
             """Enter the LDAP client context manager."""
             ...

@@ -245,7 +245,7 @@ padrão.
 **Local**: `src/flext_ldap/typings.py:18` · **Effort**: 2min
 
 > Rename this field "LDAPException" to match the regular expression
-> ^[\_a-z][_a-z0-9]\*$.
+> `^[_a-z][_a-z0-9]*$`.
 
 ```text
        14

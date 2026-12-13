@@ -38,7 +38,43 @@ if TYPE_CHECKING:
     from flext_ldap.utilities import FlextLdapUtilities, u
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdap": ".api",
+    "FlextLdapConfig": "._config",
+    "FlextLdapConstants": ".constants",
+    "FlextLdapModels": ".models",
+    "FlextLdapModelsConfigNamespace": ".config_models",
+    "FlextLdapProtocols": ".protocols",
+    "FlextLdapService": ".base",
+    "FlextLdapSettings": "._settings",
+    "FlextLdapTypes": ".typings",
+    "FlextLdapUtilities": ".utilities",
+    "FlextLdapVersion": ".__version__",
+    "__author__": ".__version__",
+    "__author_email__": ".__version__",
+    "__description__": ".__version__",
+    "__license__": ".__version__",
+    "__title__": ".__version__",
+    "__url__": ".__version__",
+    "__version__": ".__version__",
+    "__version_info__": ".__version__",
+    "c": ".constants",
+    "config": "._config",
+    "d": "flext_ldif",
+    "e": "flext_ldif",
+    "h": "flext_ldif",
+    "ldap": ".api",
+    "m": ".models",
+    "main": ".cli",
+    "p": ".protocols",
+    "r": "flext_ldif",
+    "s": ".base",
+    "settings": "._settings",
+    "t": ".typings",
+    "u": ".utilities",
+    "x": "flext_ldif",
+}
+__all__ = (
     "FlextLdap",
     "FlextLdapConfig",
     "FlextLdapConstants",
@@ -75,47 +111,4 @@ __all__: tuple[str, ...] = (
     "x",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdap": ".api",
-        "FlextLdapConfig": "._config",
-        "FlextLdapConstants": ".constants",
-        "FlextLdapModels": ".models",
-        "FlextLdapModelsConfigNamespace": ".config_models",
-        "FlextLdapProtocols": ".protocols",
-        "FlextLdapService": ".base",
-        "FlextLdapSettings": "._settings",
-        "FlextLdapTypes": ".typings",
-        "FlextLdapUtilities": ".utilities",
-        "FlextLdapVersion": ".__version__",
-        "__author__": ".__version__",
-        "__author_email__": ".__version__",
-        "__description__": ".__version__",
-        "__license__": ".__version__",
-        "__title__": ".__version__",
-        "__url__": ".__version__",
-        "__version_info__": ".__version__",
-        "c": ".constants",
-        "config": "._config",
-        "d": "flext_ldif",
-        "e": "flext_ldif",
-        "h": "flext_ldif",
-        "ldap": ".api",
-        "m": ".models",
-        "main": ".cli",
-        "p": ".protocols",
-        "r": "flext_ldif",
-        "s": ".base",
-        "settings": "._settings",
-        "t": ".typings",
-        "u": ".utilities",
-        "x": "flext_ldif",
-    },
-    public_exports=__all__,
-    deferred_members=("FlextLdapModelsConfigNamespace",),
-)
-
-if not TYPE_CHECKING:
-    from flext_ldap.__version__ import __version__
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

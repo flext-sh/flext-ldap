@@ -53,6 +53,18 @@ class FlextLdapModelsFlextLdap:
                     ),
                 ),
             ] = None
+            ca_certs_data: Annotated[
+                t.NonEmptyStr | None,
+                m.Field(
+                    pattern=c.Ldap.PEM_CERTIFICATE_PATTERN,
+                    description=(
+                        "PEM CA certificate text trusted for the server "
+                        "certificate, held in memory; alternative to "
+                        "ca_certs_file"
+                    ),
+                    repr=False,
+                ),
+            ] = None
             server_name: Annotated[
                 t.NonEmptyStr | None,
                 m.Field(
@@ -114,22 +126,57 @@ class FlextLdapModelsFlextLdap:
                 tls_enabled = self.use_ssl or self.use_tls
                 tls_options_set = (
                     self.ca_certs_file is not None
+                    or self.ca_certs_data is not None
                     or self.server_name is not None
                     or self.tls_validate != c.Ldap.DEFAULT_TLS_VALIDATION
                 )
                 if tls_options_set and not tls_enabled:
                     msg = (
-                        "tls_validate, ca_certs_file and server_name require "
+                        "tls_validate, ca_certs_file, ca_certs_data and server_name "
+                        "require "
                         "use_ssl or use_tls"
                     )
                     raise ValueError(msg)
-                if (
-                    self.tls_validate == c.Ldap.TlsValidation.NONE
-                    and self.ca_certs_file is not None
+                if self.tls_validate == c.Ldap.TlsValidation.NONE and (
+                    self.ca_certs_file is not None or self.ca_certs_data is not None
                 ):
-                    msg = "ca_certs_file contradicts tls_validate=none"
+                    msg = (
+                        "a CA bundle (ca_certs_file or ca_certs_data) "
+                        "contradicts tls_validate=none"
+                    )
+                    raise ValueError(msg)
+                if self.ca_certs_file is not None and self.ca_certs_data is not None:
+                    msg = "ca_certs_file and ca_certs_data are mutually exclusive"
                     raise ValueError(msg)
                 return self
+
+        class BindAnswer(m.BaseModel):
+            """Outcome of one account bind, refusal included, as data."""
+
+            model_config = m.ConfigDict(
+                frozen=True,
+                extra="ignore",
+                populate_by_name=True,
+            )
+            accepted: Annotated[
+                bool,
+                m.Field(description="Whether the server accepted the bind"),
+            ]
+            code: Annotated[
+                t.NonNegativeInt,
+                m.Field(
+                    validation_alias="result",
+                    description="LDAP result code of the bind response",
+                ),
+            ]
+            description: Annotated[
+                str,
+                m.Field(description="LDAP result description of the bind response"),
+            ]
+            dn: Annotated[
+                str | None,
+                m.Field(description="Bind DN the server answered for"),
+            ] = None
 
         class NormalizedConfig(m.BaseModel):
             """Configuration for normalized SearchOptions factory."""
