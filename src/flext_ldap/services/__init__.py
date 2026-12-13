@@ -20,7 +20,15 @@ if TYPE_CHECKING:
     from flext_ldap.services.upsert import FlextLdapServicesUpsert
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapApiRuntime": ".api_runtime",
+    "FlextLdapConnection": ".connection",
+    "FlextLdapOperations": ".operations",
+    "FlextLdapServicesSubtree": ".subtree",
+    "FlextLdapServicesUpsert": ".upsert",
+    "FlextLdapSync": ".sync",
+}
+__all__ = (
     "FlextLdapApiRuntime",
     "FlextLdapConnection",
     "FlextLdapOperations",
@@ -29,16 +37,4 @@ __all__: tuple[str, ...] = (
     "FlextLdapSync",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapApiRuntime": ".api_runtime",
-        "FlextLdapConnection": ".connection",
-        "FlextLdapOperations": ".operations",
-        "FlextLdapServicesSubtree": ".subtree",
-        "FlextLdapServicesUpsert": ".upsert",
-        "FlextLdapSync": ".sync",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

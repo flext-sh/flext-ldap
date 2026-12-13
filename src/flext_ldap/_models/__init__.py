@@ -17,24 +17,11 @@ if TYPE_CHECKING:
     from flext_ldap._models.ldap import FlextLdapModelsFlextLdap
 
 
-__all__: tuple[str, ...] = (
-    "FlextLdapModelsBase",
-    "FlextLdapModelsConfig",
-    "FlextLdapModelsFlextLdap",
-)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapModelsBase": ".base",
+    "FlextLdapModelsConfig": ".config",
+    "FlextLdapModelsFlextLdap": ".ldap",
+}
+__all__ = ("FlextLdapModelsBase", "FlextLdapModelsConfig", "FlextLdapModelsFlextLdap")
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapModelsBase": ".base",
-        "FlextLdapModelsConfig": ".config",
-        "FlextLdapModelsFlextLdap": ".ldap",
-    },
-    public_exports=__all__,
-    deferred_members=(
-        "FlextLdapModelsBase",
-        "FlextLdapModelsConfig",
-        "FlextLdapModelsFlextLdap",
-    ),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)
