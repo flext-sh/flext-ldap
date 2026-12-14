@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import flext_infra
 import pytest
 
 import tests
@@ -103,7 +104,9 @@ class TestsFlextLdapModelsSearch:
     @staticmethod
     def test_connection_config_rejects_ssl_and_tls_together() -> None:
         """Verify connection config rejects ssl and tls together."""
-        with tests.u.Tests.raises(c.ValidationError, match="mutually exclusive"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            c.ValidationError, match="mutually exclusive"
+        ):
             tests.m.Ldap.ConnectionConfig(use_ssl=True, use_tls=True)
 
     @pytest.mark.parametrize("invalid_port", c.Tests.MODELS_INVALID_PORTS)
@@ -112,7 +115,9 @@ class TestsFlextLdapModelsSearch:
         invalid_port: int,
     ) -> None:
         """Verify connection config rejects out of range port."""
-        with tests.u.Tests.raises(c.ValidationError, match="port"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            c.ValidationError, match="port"
+        ):
             tests.m.Ldap.ConnectionConfig(port=invalid_port)
 
     # ------------------------------------------------------------------ #
@@ -263,7 +268,9 @@ class TestsFlextLdapModelsSearchSearch(TestsFlextLdapModelsSearch):
     @staticmethod
     def test_search_options_rejects_empty_base_dn() -> None:
         """Verify search options rejects empty base dn."""
-        with tests.u.Tests.raises(c.ValidationError, match="base_dn"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            c.ValidationError, match="base_dn"
+        ):
             tests.m.Ldap.SearchOptions(base_dn="")
 
     @staticmethod
@@ -326,7 +333,9 @@ class TestsFlextLdapModelsSearchSearch(TestsFlextLdapModelsSearch):
     @staticmethod
     def test_search_options_rejects_negative_size_limit() -> None:
         """Verify search options rejects negative size limit."""
-        with tests.u.Tests.raises(c.ValidationError, match="size_limit"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            c.ValidationError, match="size_limit"
+        ):
             tests.m.Ldap.SearchOptions(
                 base_dn=c.Tests.RFC_DEFAULT_BASE_DN,
                 size_limit=-1,

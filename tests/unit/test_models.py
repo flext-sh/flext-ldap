@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 import pytest
 
 import tests
@@ -78,7 +79,9 @@ class TestsFlextLdapModelsUnit:
     @staticmethod
     def test_connection_config_rejects_ssl_and_tls_together() -> None:
         """Verify connection config rejects ssl and tls together."""
-        with tests.u.Tests.raises(c.ValidationError, match="mutually exclusive"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            c.ValidationError, match="mutually exclusive"
+        ):
             tests.m.Ldap.ConnectionConfig(port=c.Ldap.PORT, use_ssl=True, use_tls=True)
 
     @staticmethod
@@ -115,7 +118,7 @@ class TestsFlextLdapModelsUnit:
         invalid_port: int,
     ) -> None:
         """Verify connection config rejects out of range ports."""
-        with tests.u.Tests.raises(c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
             tests.m.Ldap.ConnectionConfig(port=invalid_port)
 
     @staticmethod

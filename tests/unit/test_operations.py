@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 import pytest
 
 import tests
@@ -177,7 +178,7 @@ class TestsFlextLdap:
     def test_invalid_dn_rejected_by_model() -> None:
         """An RFC 4514 invalid DN is rejected at model-construction time."""
         invalid_dn = c.Tests.ENTRY_DN_SCENARIOS[c.Tests.EntryOperationCase.INVALID_DN]
-        with tests.u.Tests.raises(c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
             tests.m.Ldif.DN(value=invalid_dn)
 
     @staticmethod

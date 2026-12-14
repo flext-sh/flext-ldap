@@ -6,10 +6,10 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 from flext_ldif import FlextLdif
 
 import flext_ldap
-import tests
 from tests import c, m, tm
 
 
@@ -229,5 +229,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_old_mutable_counter_input_is_not_a_plan() -> None:
         """A count cannot contradict the actual operation DNs."""
-        with tests.u.Tests.raises(ValueError, match="Extra inputs are not permitted"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            ValueError, match="Extra inputs are not permitted"
+        ):
             m.Ldap.UpsertPlan.model_validate({"adds": 1})

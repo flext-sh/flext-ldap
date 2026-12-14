@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import flext_infra
 import pytest
 
 import tests
@@ -160,7 +161,9 @@ class TestsFlextLdapSync:
         )
         # Act / Assert: an unsupported arity is a contract violation, not a failure
         # result
-        with u.Tests.raises(TypeError, match="single-phase"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            TypeError, match="single-phase"
+        ):
             tests.ldap.sync_phase_entries(
                 ldif_file,
                 c.Tests.SYNC_FACADE_PHASE_NAME_USERS,

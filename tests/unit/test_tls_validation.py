@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import flext_infra
 import pytest
 
 import tests
@@ -105,7 +106,7 @@ class TestsFlextLdapTlsValidation:
     @staticmethod
     def test_tls_options_without_tls_are_rejected() -> None:
         """TLS options that cannot take effect fail validation."""
-        with tests.u.Tests.raises(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
             tests.c.ValidationError,
             match=tests.c.Tests.TLS_OPTIONS_REQUIRE_TLS_ERROR,
         ):
@@ -114,7 +115,7 @@ class TestsFlextLdapTlsValidation:
     @staticmethod
     def test_ca_bundle_with_disabled_validation_is_rejected(ca_file: Path) -> None:
         """A CA bundle contradicts disabled validation and fails validation."""
-        with tests.u.Tests.raises(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
             tests.c.ValidationError,
             match=tests.c.Tests.TLS_CA_CONTRADICTS_NONE_ERROR,
         ):
@@ -127,7 +128,7 @@ class TestsFlextLdapTlsValidation:
     @staticmethod
     def test_missing_ca_bundle_is_rejected(tmp_path: Path) -> None:
         """A CA bundle path that is not a file fails validation."""
-        with tests.u.Tests.raises(tests.c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(tests.c.ValidationError):
             tests.m.Ldap.ConnectionConfig(
                 use_ssl=True,
                 ca_certs_file=tmp_path / tests.c.Tests.TLS_CA_FILENAME,
@@ -191,7 +192,7 @@ class TestsFlextLdapTlsValidation:
             ),
         )
 
-        with tests.u.Tests.raises(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
             tests.c.ValidationError,
             match=tests.c.Tests.TLS_OPTIONS_REQUIRE_TLS_ERROR,
         ):

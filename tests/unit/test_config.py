@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 import pytest
 
 import tests
@@ -79,7 +80,7 @@ class TestsFlextLdapConfig:
     @staticmethod
     def test_out_of_range_port_is_rejected(port: int) -> None:
         """Verify out of range port is rejected."""
-        with tests.u.Tests.raises(c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
             TestsFlextLdapSettings(Ldap=_LdapSettings(port=port))
 
     # ── Host values ────────────────────────────────────────────────────

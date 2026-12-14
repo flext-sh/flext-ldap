@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 import pytest
 
 import tests
@@ -133,7 +134,7 @@ class TestsFlextLdapModelsSync:
     @staticmethod
     def test_batch_stats_rejects_negative_counters(field: str) -> None:
         """Verify batch stats rejects negative counters."""
-        with tests.u.Tests.raises(tests.c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(tests.c.ValidationError):
             tests.m.Ldap.LdapBatchStats(**{field: -1})
 
     # ── ConversionMetadata: tracked change contract ────────────────────

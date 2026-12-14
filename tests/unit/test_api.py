@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+import flext_infra
 import pytest
 
 import tests
@@ -41,7 +42,7 @@ class TestsFlextLdapApi:
             RuntimeError: Always.
 
         """
-        with tests.u.Tests.raises(RuntimeError), tests.ldap:
+        with flext_infra.FlextInfraTestRunner.nodes.raises(RuntimeError), tests.ldap:
             raise RuntimeError(c.Tests.RFC_DEFAULT_FILTER)
 
     # --- Connection state invariant ---

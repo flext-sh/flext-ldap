@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import flext_infra
 import pytest
 
 import tests
@@ -301,16 +302,16 @@ class TestsFlextLdapBindAccount:
             / "fixtures"
             / tests.c.Tests.TLS_CA_PEM_FIXTURE
         ).read_text(encoding="utf-8")
-        with tests.u.Tests.raises(tests.c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(tests.c.ValidationError):
             tests.m.Ldap.ConnectionConfig(
                 use_ssl=True, ca_certs_data="not a certificate"
             )
-        with tests.u.Tests.raises(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
             tests.c.ValidationError,
             match=tests.c.Tests.TLS_OPTIONS_REQUIRE_TLS_ERROR,
         ):
             tests.m.Ldap.ConnectionConfig(ca_certs_data=pem)
-        with tests.u.Tests.raises(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
             tests.c.ValidationError,
             match=tests.c.Tests.TLS_CA_CONTRADICTS_NONE_ERROR,
         ):
