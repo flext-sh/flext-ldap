@@ -153,7 +153,7 @@ cd flext-ldap
 make setup
 
 # Verify installation
-make check
+ai-hub run -- make check
 ```
 
 ### Development Tools Installation
@@ -166,7 +166,7 @@ pre-commit install
 make setup --with dev,test,docs
 
 # Verify development setup
-python -c "from flext_ldap.api import ldap; u.Cli.print('✅ Development setup complete')"
+ai-hub run -- python -c "from flext_ldap.api import ldap; u.Cli.print('✅ Development setup complete')"
 ```
 
 ---
@@ -179,12 +179,12 @@ python -c "from flext_ldap.api import ldap; u.Cli.print('✅ Development setup c
 # Start development session
 make setup      # Ensure environment is ready
 make format     # Auto-format code (ruff + black)
-make lint       # Check code style and issues
+ai-hub run -- make lint       # Check code style and issues
 make type-check # Validate type annotations
-make test       # Run test suite
+ai-hub run -- make test       # Run test suite
 
 # Complete validation
-make check # Run static quality gates
+ai-hub run -- make check # Run static quality gates
 ```
 
 ### Code Formatting
@@ -840,7 +840,7 @@ results = gather(*[api.create_user(user) for user in users_to_create])
 1. **Create Feature Branch**
 
     ```bash
-    git checkout -b feature/ldap-group-management
+    ai-hub run -- git checkout -b feature/ldap-group-management
     ```
 
 1. **Implement Changes**
@@ -848,15 +848,15 @@ results = gather(*[api.create_user(user) for user in users_to_create])
     ```bash
     # Follow development workflow
     make format
-    make lint
+    ai-hub run -- make lint
     make type-check
-    make test
+    ai-hub run -- make test
     ```
 
 1. **Validate Quality**
 
     ```bash
-    make check # Must pass static gates; run make test separately
+    ai-hub run -- make check # Must pass static gates; run make test separately
     ```
 
 1. **Submit Pull Request**
