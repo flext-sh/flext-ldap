@@ -10,8 +10,9 @@ from typing import override
 
 from flext_tests.base import FlextTestsServiceBase
 
-from flext_ldap import m
-from tests import TestsFlextLdapSettings, p
+import flext_ldap
+import tests
+from tests import p
 
 
 class TestsFlextLdapServiceBase[TDomainResult: p.Base = p.Base](
@@ -24,7 +25,9 @@ class TestsFlextLdapServiceBase[TDomainResult: p.Base = p.Base](
     @classmethod
     @override
     def runtime_bootstrap_options(cls) -> p.RuntimeBootstrapOptions:
-        return m.RuntimeBootstrapOptions(settings_type=TestsFlextLdapSettings)
+        return flext_ldap.m.RuntimeBootstrapOptions(
+            settings_type=tests.TestsFlextLdapSettings
+        )
 
 
 s = TestsFlextLdapServiceBase

@@ -15,12 +15,18 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import gc
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 
-from tests import c, ldap, m, t, tm, u
+import tests
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from tests import t
+
 
 pytestmark = pytest.mark.smoke
 
@@ -34,15 +40,15 @@ class TestsFlextLdapSmoke:
     ) -> None:
         """The real LDAP container binds and exposes server info (precondition)."""
         # Arrange
-        server = u.Tests.create_ldap3_server(ldap_container)
+        server = tests.u.Tests.create_ldap3_server(ldap_container)
 
         # Act
-        connection = u.Tests.create_ldap3_connection(server, ldap_container)
+        connection = tests.u.Tests.create_ldap3_connection(server, ldap_container)
 
         # Assert - external boundary is healthy before exercising the unit
         try:
-            u.Tests.assert_connection_bound(connection)
-            u.Tests.assert_server_info_available(connection)
+            tests.u.Tests.assert_connection_bound(connection)
+            tests.u.Tests.assert_server_info_available(connection)
         finally:
             connection.unbind()
 
@@ -52,53 +58,53 @@ class TestsFlextLdapSmoke:
     ) -> None:
         """``connect`` yields a successful result and drives ``is_connected``."""
         # Arrange
-        conn_config = u.Tests.create_connection_config(ldap_container)
-        tm.fail(ldap.is_connected)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
+        tests.tm.fail(tests.ldap.is_connected)
 
         # Act
-        result = ldap.connect(conn_config)
+        result = tests.ldap.connect(conn_config)
 
         # Assert - public r[bool] contract and observable connected state
         try:
-            tm.ok(result)
-            tm.ok(result.value)
-            tm.ok(ldap.is_connected)
+            tests.tm.ok(result)
+            tests.tm.ok(result.value)
+            tests.tm.ok(tests.ldap.is_connected)
         finally:
-            ldap.disconnect()
+            tests.ldap.disconnect()
 
         # Assert - disconnect is observable through the public API
-        tm.fail(ldap.is_connected)
+        tests.tm.fail(tests.ldap.is_connected)
 
     @staticmethod
     def test_disconnect_is_idempotent_when_not_connected() -> None:
         """Disconnecting an unconnected client leaves ``is_connected`` False."""
         # Arrange - ensure a clean, disconnected client
-        ldap.disconnect()
-        tm.fail(ldap.is_connected)
+        tests.ldap.disconnect()
+        tests.tm.fail(tests.ldap.is_connected)
 
         # Act - a second disconnect must not raise and must not connect
-        ldap.disconnect()
+        tests.ldap.disconnect()
 
         # Assert - idempotent, observable public state unchanged
-        tm.fail(ldap.is_connected)
+        tests.tm.fail(tests.ldap.is_connected)
 
     @staticmethod
     def test_rejected_bind_releases_socket(
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """A rejected bind leaves no open socket for finalization."""
-        ldap.disconnect()
+        tests.ldap.disconnect()
         # Negative-test input assembled at runtime via join: it is
         # deliberately NOT a credential, only a wrong-password payload for
         # the rejected-bind path.
         rejected_value = "invalid"
         rejected_password = rejected_value + "-bind-password"
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         rejected = conn_config.model_copy(
             update={"bind_password": rejected_password},
         )
-        tm.fail(ldap.connect(rejected))
-        tm.fail(ldap.is_connected)
+        tests.tm.fail(tests.ldap.connect(rejected))
+        tests.tm.fail(tests.ldap.is_connected)
         gc.collect()
 
 
@@ -117,34 +123,36 @@ class TestsFlextLdapMultivalueAdd:
     ) -> None:
         """A multi-class entry adds and reads back with every class."""
         # Arrange - real runtime connection and a unique leaf entry
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         identifier = f"flext-ldap-add-{uuid4().hex}"
         dn = f"uid={identifier},{base_dn}"
-        entry = u.Tests.user_entry(dn, identifier)
-        tm.fail(ldap.is_connected)
-        connect_result = ldap.connect(conn_config)
-        tm.ok(connect_result)
+        entry = tests.u.Tests.user_entry(dn, identifier)
+        tests.tm.fail(tests.ldap.is_connected)
+        connect_result = tests.ldap.connect(conn_config)
+        tests.tm.ok(connect_result)
         try:
             # Act - add through the public facade (object_class stays None;
             # the classes travel inside the entry attributes, as callers do)
-            added = ldap.add(entry)
-            tm.ok(added)
+            added = tests.ldap.add(entry)
+            tests.tm.ok(added)
 
             # Assert - the stored entry carries the full chain verbatim
-            search_options = m.Ldap.SearchOptions(
+            search_options = tests.m.Ldap.SearchOptions(
                 base_dn=base_dn,
                 filter_str=f"(uid={identifier})",
-                scope=c.Ldap.SearchScope.SUBTREE,
+                scope=tests.c.Ldap.SearchScope.SUBTREE,
                 attributes=["objectClass"],
             )
-            found = ldap.search(search_options)
-            tm.ok(found)
-            entries = tm.not_none(found.value).entries
-            tm.that(len(entries), eq=1)
-            stored = tm.not_none(entries[0].attributes)
+            found = tests.ldap.search(search_options)
+            tests.tm.ok(found)
+            entries = tests.tm.not_none(found.value).entries
+            tests.tm.that(len(entries), eq=1)
+            stored = tests.tm.not_none(entries[0].attributes)
             stored_classes = sorted(stored.attributes.get("objectClass", []))
-            tm.that(stored_classes, eq=sorted(c.Tests.ADD_WRAPPER_OBJECT_CLASSES))
+            tests.tm.that(
+                stored_classes, eq=sorted(tests.c.Tests.ADD_WRAPPER_OBJECT_CLASSES)
+            )
         finally:
-            _ = ldap.delete(dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete(dn)
+            tests.ldap.disconnect()

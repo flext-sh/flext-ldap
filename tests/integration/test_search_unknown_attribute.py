@@ -12,12 +12,18 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 
-from tests import c, ldap, m, t, tm, u
+import tests
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from tests import t
+
 
 pytestmark = [pytest.mark.integration, pytest.mark.docker]
 
@@ -30,28 +36,28 @@ class TestsFlextLdapSearchUnknownAttribute:
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """The entry comes back with ``cn``; the undefined attribute is absent."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         identifier = f"flext-ldap-unknown-attr-{uuid4().hex}"
         dn = f"uid={identifier},{base_dn}"
-        entry = u.Tests.user_entry(dn, identifier)
-        tm.ok(ldap.connect(conn_config))
+        entry = tests.u.Tests.user_entry(dn, identifier)
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(entry))
-            found = ldap.search(
-                m.Ldap.SearchOptions(
+            tests.tm.ok(tests.ldap.add(entry))
+            found = tests.ldap.search(
+                tests.m.Ldap.SearchOptions(
                     base_dn=base_dn,
                     filter_str=f"(uid={identifier})",
-                    scope=c.Ldap.SearchScope.SUBTREE,
+                    scope=tests.c.Ldap.SearchScope.SUBTREE,
                     attributes=["cn", "flextUndefinedAttribute20261115"],
                 )
             )
-            tm.ok(found)
-            entries = tm.not_none(found.value).entries
-            tm.that(len(entries), eq=1)
-            stored = tm.not_none(entries[0].attributes).attributes
-            tm.that(list(stored.get("cn", [])), eq=[identifier])
-            tm.that("flextUndefinedAttribute20261115" in stored, eq=False)
+            tests.tm.ok(found)
+            entries = tests.tm.not_none(found.value).entries
+            tests.tm.that(len(entries), eq=1)
+            stored = tests.tm.not_none(entries[0].attributes).attributes
+            tests.tm.that(list(stored.get("cn", [])), eq=[identifier])
+            tests.tm.that("flextUndefinedAttribute20261115" in stored, eq=False)
         finally:
-            _ = ldap.delete(dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete(dn)
+            tests.ldap.disconnect()

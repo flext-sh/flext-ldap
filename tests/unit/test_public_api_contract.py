@@ -18,8 +18,8 @@ from types import ModuleType
 import pytest
 
 import flext_ldap
+import tests
 from flext_ldap import (
-    FlextLdap,
     FlextLdapConstants,
     FlextLdapModels,
     FlextLdapProtocols,
@@ -35,7 +35,7 @@ from flext_ldap import (
     typings,
     utilities,
 )
-from tests import c, tm
+from tests import c
 
 pytestmark = pytest.mark.unit
 
@@ -101,14 +101,14 @@ class TestsFlextLdapPublicApiContract:
         declared: set[str] = set()
         for module in _DECLARING_MODULES:
             declared.update(module.__all__)
-        tm.that(declared, empty=False)
-        tm.that(declared - frozenset(flext_ldap.__all__), empty=True)
+        tests.tm.that(declared, empty=False)
+        tests.tm.that(declared - frozenset(flext_ldap.__all__), empty=True)
 
     @pytest.mark.parametrize("name", sorted(flext_ldap.__all__))
     @staticmethod
     def test_every_declared_export_is_importable(name: str) -> None:
         """Verify every declared export is importable."""
-        tm.that(
+        tests.tm.that(
             hasattr(flext_ldap, name),
             eq=True,
             msg=f"declared in __all__ but not importable: {name}",
@@ -118,7 +118,7 @@ class TestsFlextLdapPublicApiContract:
     def test_declared_exports_are_unique() -> None:
         """Verify declared exports are unique."""
         names: tuple[str, ...] = flext_ldap.__all__
-        tm.that(len(names), eq=len(set(names)))
+        tests.tm.that(len(names), eq=len(set(names)))
 
     @pytest.mark.parametrize(("alias", "facade"), _ALIAS_FACADE_CASES)
     @staticmethod
@@ -127,15 +127,15 @@ class TestsFlextLdapPublicApiContract:
         facade: type,
     ) -> None:
         """Verify canonical alias resolves to domain facade."""
-        tm.ok(getattr(flext_ldap, alias) is facade)
+        tests.tm.ok(getattr(flext_ldap, alias) is facade)
 
     @pytest.mark.parametrize(c.ContextScope.OPERATION, _FACADE_OPERATIONS)
     @staticmethod
     def test_facade_exposes_documented_operation(operation: str) -> None:
         """Verify facade exposes documented operation."""
-        member = getattr(FlextLdap, operation, None)
-        tm.that(member, none=False)
-        tm.that(
+        member = getattr(flext_ldap.FlextLdap, operation, None)
+        tests.tm.that(member, none=False)
+        tests.tm.that(
             callable(member),
             eq=True,
             msg=f"facade operation is not callable: {operation}",
@@ -144,12 +144,14 @@ class TestsFlextLdapPublicApiContract:
     @staticmethod
     def test_global_ldap_is_public_facade_instance() -> None:
         """Verify global ldap is public facade instance."""
-        tm.that(flext_ldap.ldap, is_=FlextLdap)
+        tests.tm.that(flext_ldap.ldap, is_=flext_ldap.FlextLdap)
 
     @staticmethod
     def test_fetch_global_returns_shared_singleton() -> None:
         """Verify fetch global returns shared singleton."""
         # The module-level ``ldap`` is produced by ``FlextLdap.fetch_global()``;
         # repeated resolution must yield the same shared instance (idempotence).
-        tm.ok(FlextLdap.fetch_global() is flext_ldap.ldap)
-        tm.ok(FlextLdap.fetch_global() is FlextLdap.fetch_global())
+        tests.tm.ok(flext_ldap.FlextLdap.fetch_global() is flext_ldap.ldap)
+        tests.tm.ok(
+            flext_ldap.FlextLdap.fetch_global() is flext_ldap.FlextLdap.fetch_global()
+        )

@@ -17,11 +17,17 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
 
 import pytest
 
-from flext_ldap.adapters import FlextLdapEntryAdapter
-from tests import c, m, p, t, tm, u
+import tests
+from flext_ldap import adapters
+from tests import c
+
+if TYPE_CHECKING:
+    from tests import p, t
+
 
 pytestmark = pytest.mark.unit
 
@@ -82,9 +88,9 @@ class TestsFlextLdapEntryAdapter:
             The resulting ``m.Ldif.Entry``.
 
         """
-        return m.Ldif.Entry(
-            dn=m.Ldif.DN(value=c.Tests.ENTRY_DN_USER_EXAMPLE),
-            attributes=m.Ldif.Attributes(
+        return tests.m.Ldif.Entry(
+            dn=tests.m.Ldif.DN(value=c.Tests.ENTRY_DN_USER_EXAMPLE),
+            attributes=tests.m.Ldif.Attributes(
                 attributes={key: list(values) for key, values in attributes.items()},
                 attribute_metadata={},
             ),
@@ -98,11 +104,11 @@ class TestsFlextLdapEntryAdapter:
     @staticmethod
     def test_execute_reports_adapter_ready() -> None:
         """Verify execute reports adapter ready."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
 
         result = adapter.execute()
 
-        tm.ok(u.Tests.ok(result))
+        tests.tm.ok(tests.u.Tests.ok(result))
 
     # ------------------------------------------------------------------
     # ldif_entry_to_ldap3_attributes() — LDIF -> ldap3 attributes
@@ -121,13 +127,13 @@ class TestsFlextLdapEntryAdapter:
         attributes: Mapping[str, Sequence[str]],
     ) -> None:
         """Verify ldif to ldap3 attributes preserves names and values."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         entry = self._ldif_entry(attributes)
 
         result = adapter.ldif_entry_to_ldap3_attributes(entry)
 
-        converted = u.Tests.ok(result)
-        u.Tests.that(
+        converted = tests.u.Tests.ok(result)
+        tests.u.Tests.that(
             converted,
             keys=list(attributes),
             kv={key: list(values) for key, values in attributes.items()},
@@ -135,16 +141,16 @@ class TestsFlextLdapEntryAdapter:
 
     def test_ldif_to_ldap3_attributes_empty_returns_failure(self) -> None:
         """Verify ldif to ldap3 attributes empty returns failure."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         entry = self._ldif_entry({})
 
         result = adapter.ldif_entry_to_ldap3_attributes(entry)
 
-        err = u.Tests.fail(
+        err = tests.u.Tests.fail(
             result,
             has=c.Tests.ENTRY_ADAPTER_NO_ATTRIBUTES_ERROR,
         )
-        u.Tests.that(
+        tests.u.Tests.that(
             err.lower(),
             contains=c.Tests.ENTRY_ADAPTER_NO_ATTRIBUTES_ERROR,
         )
@@ -155,7 +161,7 @@ class TestsFlextLdapEntryAdapter:
 
     def test_ldap3_to_ldif_preserves_dn_and_attributes(self) -> None:
         """Verify ldap3 to ldif preserves dn and attributes."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         source = self._Ldap3Entry(
             dn=c.Tests.ENTRY_DN_USER_EXAMPLE,
             attributes={"cn": [c.ContextScope.USER], "sn": ["Doe"]},
@@ -163,15 +169,17 @@ class TestsFlextLdapEntryAdapter:
 
         result = adapter.ldap3_to_ldif_entry(source)
 
-        entry = u.Tests.ok(result)
-        dn = tm.not_none(entry.dn)
-        attributes = tm.not_none(entry.attributes)
-        tm.that(dn.value, eq=c.Tests.ENTRY_DN_USER_EXAMPLE)
-        tm.that(attributes.attributes, eq={"cn": [c.ContextScope.USER], "sn": ["Doe"]})
+        entry = tests.u.Tests.ok(result)
+        dn = tests.tm.not_none(entry.dn)
+        attributes = tests.tm.not_none(entry.attributes)
+        tests.tm.that(dn.value, eq=c.Tests.ENTRY_DN_USER_EXAMPLE)
+        tests.tm.that(
+            attributes.attributes, eq={"cn": [c.ContextScope.USER], "sn": ["Doe"]}
+        )
 
     def test_ldap3_to_ldif_tracks_base64_attributes_for_non_ascii(self) -> None:
         """Verify ldap3 to ldif tracks base64 attributes for non ascii."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         source = self._Ldap3Entry(
             dn=c.Tests.ENTRY_DN_USER_EXAMPLE,
             attributes={"cn": ["naïve"]},
@@ -179,9 +187,9 @@ class TestsFlextLdapEntryAdapter:
 
         result = adapter.ldap3_to_ldif_entry(source)
 
-        entry = u.Tests.ok(result)
-        metadata = tm.not_none(entry.metadata)
-        tm.that(metadata.extensions["base64_encoded_attributes"], eq=["cn"])
+        entry = tests.u.Tests.ok(result)
+        metadata = tests.tm.not_none(entry.metadata)
+        tests.tm.that(metadata.extensions["base64_encoded_attributes"], eq=["cn"])
 
     @staticmethod
     def _source_entry() -> TestsFlextLdapEntryAdapter._Ldap3Entry:
@@ -200,37 +208,37 @@ class TestsFlextLdapEntryAdapter:
         server_type: str,
     ) -> None:
         """Verify ldap3 to ldif records configured server type."""
-        adapter = FlextLdapEntryAdapter(server_type=server_type)
+        adapter = adapters.FlextLdapEntryAdapter(server_type=server_type)
         source = self._source_entry()
 
         result = adapter.ldap3_to_ldif_entry(source)
 
-        entry = u.Tests.ok(result)
-        metadata = tm.not_none(entry.metadata)
-        tm.that(metadata.server_type, eq=server_type)
+        entry = tests.u.Tests.ok(result)
+        metadata = tests.tm.not_none(entry.metadata)
+        tests.tm.that(metadata.server_type, eq=server_type)
 
     def test_default_server_type_is_rfc(self) -> None:
         """Verify default server type is rfc."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         source = self._source_entry()
 
         result = adapter.ldap3_to_ldif_entry(source)
 
-        entry = u.Tests.ok(result)
-        metadata = tm.not_none(entry.metadata)
-        tm.that(metadata.server_type, eq=c.Ldif.ServerTypes.RFC)
+        entry = tests.u.Tests.ok(result)
+        metadata = tests.tm.not_none(entry.metadata)
+        tests.tm.that(metadata.server_type, eq=c.Ldif.ServerTypes.RFC)
 
     def test_conversion_round_trip_preserves_attributes(self) -> None:
         """Verify conversion round trip preserves attributes."""
-        adapter = FlextLdapEntryAdapter()
+        adapter = adapters.FlextLdapEntryAdapter()
         original = {"cn": [c.ContextScope.USER], "sn": ["Doe"]}
         source = self._Ldap3Entry(
             dn=c.Tests.ENTRY_DN_USER_EXAMPLE,
             attributes=original,
         )
 
-        ldif_entry = u.Tests.ok(adapter.ldap3_to_ldif_entry(source))
+        ldif_entry = tests.u.Tests.ok(adapter.ldap3_to_ldif_entry(source))
         round_tripped = adapter.ldif_entry_to_ldap3_attributes(ldif_entry)
 
-        converted = u.Tests.ok(round_tripped)
-        u.Tests.that(converted, keys=list(original), kv=original)
+        converted = tests.u.Tests.ok(round_tripped)
+        tests.u.Tests.that(converted, keys=list(original), kv=original)

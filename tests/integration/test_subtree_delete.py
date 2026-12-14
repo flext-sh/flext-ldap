@@ -10,12 +10,18 @@ SPDX-License-Identifier: MIT.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 
-from tests import c, ldap, m, p, t, tm, u
+import tests
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from tests import p, t
+
 
 pytestmark = [pytest.mark.integration, pytest.mark.docker]
 
@@ -27,9 +33,9 @@ def _ou_entry(dn: str, ou: str) -> p.Ldif.Entry:
         The resulting ``m.Ldif.Entry``.
 
     """
-    return m.Ldif.Entry(
-        dn=m.Ldif.DN(value=dn),
-        attributes=m.Ldif.Attributes.model_validate({
+    return tests.m.Ldif.Entry(
+        dn=tests.m.Ldif.DN(value=dn),
+        attributes=tests.m.Ldif.Attributes.model_validate({
             "attributes": {"objectClass": ["organizationalUnit", "top"], "ou": [ou]},
             "attribute_metadata": {},
             "metadata": None,
@@ -52,15 +58,15 @@ def _modify_add_entry(dn: str, attribute: str, value: str) -> p.Ldif.Entry:
         The resulting ``m.Ldif.Entry``.
 
     """
-    return m.Ldif.Entry(
-        dn=m.Ldif.DN(value=dn),
-        attributes=m.Ldif.Attributes(attributes={attribute: [value]}),
-        changetype=c.Ldif.ChangeType.MODIFY,
+    return tests.m.Ldif.Entry(
+        dn=tests.m.Ldif.DN(value=dn),
+        attributes=tests.m.Ldif.Attributes(attributes={attribute: [value]}),
+        changetype=tests.c.Ldif.ChangeType.MODIFY,
         change_operations=[
-            m.Ldif.ChangeOperation(
-                operation=c.Ldif.ChangeOperation.ADD,
+            tests.m.Ldif.ChangeOperation(
+                operation=tests.c.Ldif.ChangeOperation.ADD,
                 attribute=attribute,
-                values=[m.Ldif.ChangeOperationValue(value=value)],
+                values=[tests.m.Ldif.ChangeOperationValue(value=value)],
             )
         ],
     )
@@ -73,10 +79,10 @@ def _attribute_values(dn: str, attribute: str) -> Sequence[str]:
         The resulting ``Sequence[str]``.
 
     """
-    found = ldap.find_entry(dn, attributes=[attribute])
-    tm.ok(found)
-    tm.that(len(found.value.entries), eq=1)
-    attributes = tm.not_none(found.value.entries[0].attributes)
+    found = tests.ldap.find_entry(dn, attributes=[attribute])
+    tests.tm.ok(found)
+    tests.tm.that(len(found.value.entries), eq=1)
+    attributes = tests.tm.not_none(found.value.entries[0].attributes)
     return list(attributes.attributes.get(attribute, []))
 
 
@@ -88,55 +94,59 @@ class TestsFlextLdapSubtreeDeleteIntegration:
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """A three-level tree is deleted deepest-first with deleted_count=3."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         token = f"st{uuid4().hex[:10]}"
         root_dn = f"ou={token},{base_dn}"
         child_dn = f"ou=leaf,{root_dn}"
         leaf_dn = f"cn=user,{child_dn}"
-        tm.ok(ldap.connect(conn_config))
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(_ou_entry(root_dn, token)))
-            tm.ok(ldap.add(_ou_entry(child_dn, "leaf")))
+            tests.tm.ok(tests.ldap.add(_ou_entry(root_dn, token)))
+            tests.tm.ok(tests.ldap.add(_ou_entry(child_dn, "leaf")))
             identifier = f"st-{uuid4().hex[:8]}"
-            tm.ok(ldap.add(u.Tests.user_entry(leaf_dn, identifier, cn="Stored Name")))
+            tests.tm.ok(
+                tests.ldap.add(
+                    tests.u.Tests.user_entry(leaf_dn, identifier, cn="Stored Name")
+                )
+            )
 
-            result = ldap.delete_subtree(root_dn)
+            result = tests.ldap.delete_subtree(root_dn)
 
-            tm.ok(result)
-            tm.that(result.value.deleted_count, eq=3)
-            tm.that(result.value.base_dn, eq=root_dn)
-            absent = ldap.search(m.Ldap.SearchOptions.base_scope(root_dn))
-            tm.ok(absent.failure)
-            residue = ldap.search(
-                m.Ldap.SearchOptions(
+            tests.tm.ok(result)
+            tests.tm.that(result.value.deleted_count, eq=3)
+            tests.tm.that(result.value.base_dn, eq=root_dn)
+            absent = tests.ldap.search(tests.m.Ldap.SearchOptions.base_scope(root_dn))
+            tests.tm.ok(absent.failure)
+            residue = tests.ldap.search(
+                tests.m.Ldap.SearchOptions(
                     base_dn=base_dn,
                     filter_str=f"(ou={token})",
-                    scope=c.Ldap.SearchScope.SUBTREE,
+                    scope=tests.c.Ldap.SearchScope.SUBTREE,
                     attributes=["ou"],
                 ),
             )
-            tm.ok(residue)
-            tm.that(len(residue.value.entries), eq=0)
+            tests.tm.ok(residue)
+            tests.tm.that(len(residue.value.entries), eq=0)
         finally:
-            _ = ldap.delete_subtree(root_dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete_subtree(root_dn)
+            tests.ldap.disconnect()
 
     @staticmethod
     def test_absent_base_returns_typed_failure(
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """Deleting a subtree whose base does not exist fails naming the DN."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         absent_dn = f"ou=absent{uuid4().hex[:8]},{base_dn}"
-        tm.ok(ldap.connect(conn_config))
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            result = ldap.delete_subtree(absent_dn)
-            tm.ok(result.failure)
-            tm.ok(absent_dn in str(result.error))
+            result = tests.ldap.delete_subtree(absent_dn)
+            tests.tm.ok(result.failure)
+            tests.tm.ok(absent_dn in str(result.error))
         finally:
-            ldap.disconnect()
+            tests.ldap.disconnect()
 
 
 class TestsFlextLdapPlanUpsertIntegration:
@@ -147,55 +157,55 @@ class TestsFlextLdapPlanUpsertIntegration:
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """Plans 1 add / 1 modify / 1 unchanged and writes nothing."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         identifier = f"pl-{uuid4().hex[:8]}"
         stored_dn = f"uid={identifier},{base_dn}"
         new_dn = f"uid=planned-{identifier},{base_dn}"
-        stored = u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
-        tm.ok(ldap.connect(conn_config))
+        stored = tests.u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(stored))
+            tests.tm.ok(tests.ldap.add(stored))
 
-            plan_result = ldap.plan_upsert([
+            plan_result = tests.ldap.plan_upsert([
                 stored,
-                u.Tests.user_entry(stored_dn, identifier, cn="Desired Name"),
-                u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
+                tests.u.Tests.user_entry(stored_dn, identifier, cn="Desired Name"),
+                tests.u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
             ])
 
-            tm.ok(plan_result)
-            tm.that(plan_result.value.adds, eq=1)
-            tm.that(plan_result.value.modifies, eq=1)
-            tm.that(plan_result.value.unchanged, eq=1)
+            tests.tm.ok(plan_result)
+            tests.tm.that(plan_result.value.adds, eq=1)
+            tests.tm.that(plan_result.value.modifies, eq=1)
+            tests.tm.that(plan_result.value.unchanged, eq=1)
 
-            stored_now = ldap.search(
-                m.Ldap.SearchOptions(
+            stored_now = tests.ldap.search(
+                tests.m.Ldap.SearchOptions(
                     base_dn=stored_dn,
                     filter_str=f"(uid={identifier})",
-                    scope=c.Ldap.SearchScope.BASE,
+                    scope=tests.c.Ldap.SearchScope.BASE,
                     attributes=["cn"],
                 ),
             )
-            tm.ok(stored_now)
-            tm.that(len(stored_now.value.entries), eq=1)
-            cn_values = tm.not_none(
+            tests.tm.ok(stored_now)
+            tests.tm.that(len(stored_now.value.entries), eq=1)
+            cn_values = tests.tm.not_none(
                 stored_now.value.entries[0].attributes,
             ).attributes.get("cn", [])
-            tm.ok("Stored Name" in cn_values)
+            tests.tm.ok("Stored Name" in cn_values)
 
-            fresh_now = ldap.search(
-                m.Ldap.SearchOptions(
+            fresh_now = tests.ldap.search(
+                tests.m.Ldap.SearchOptions(
                     base_dn=base_dn,
                     filter_str=f"(uid=planned-{identifier})",
-                    scope=c.Ldap.SearchScope.SUBTREE,
+                    scope=tests.c.Ldap.SearchScope.SUBTREE,
                     attributes=["cn"],
                 ),
             )
-            tm.ok(fresh_now)
-            tm.that(len(fresh_now.value.entries), eq=0)
+            tests.tm.ok(fresh_now)
+            tests.tm.that(len(fresh_now.value.entries), eq=0)
         finally:
-            _ = ldap.delete(stored_dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete(stored_dn)
+            tests.ldap.disconnect()
 
     @staticmethod
     def test_modify_entries_plan_as_the_write_path_applies_them(
@@ -205,42 +215,42 @@ class TestsFlextLdapPlanUpsertIntegration:
 
         Applying the batch matches the plan.
         """
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         identifier = f"pm-{uuid4().hex[:8]}"
         stored_dn = f"uid={identifier},{base_dn}"
         new_dn = f"uid=planned-{identifier},{base_dn}"
         description = f"planned {identifier}"
-        stored = u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
+        stored = tests.u.Tests.user_entry(stored_dn, identifier, cn="Stored Name")
         batch = [
             stored,
-            u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
+            tests.u.Tests.user_entry(new_dn, f"planned-{identifier}", cn="Fresh"),
             _modify_add_entry(stored_dn, "description", description),
         ]
-        tm.ok(ldap.connect(conn_config))
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(stored))
+            tests.tm.ok(tests.ldap.add(stored))
 
-            plan_result = ldap.plan_upsert(batch)
+            plan_result = tests.ldap.plan_upsert(batch)
 
-            tm.ok(plan_result)
+            tests.tm.ok(plan_result)
             plan = plan_result.value
-            tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 1, 1))
-            tm.that(_attribute_values(stored_dn, "description"), eq=[])
-            absent = ldap.find_entry(new_dn)
-            tm.ok(absent)
-            tm.that(len(absent.value.entries), eq=0)
+            tests.tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 1, 1))
+            tests.tm.that(_attribute_values(stored_dn, "description"), eq=[])
+            absent = tests.ldap.find_entry(new_dn)
+            tests.tm.ok(absent)
+            tests.tm.that(len(absent.value.entries), eq=0)
 
-            applied = ldap.batch_upsert(batch, stop_on_error=True)
+            applied = tests.ldap.batch_upsert(batch, stop_on_error=True)
 
-            tm.ok(applied)
-            tm.that(applied.value.synced, eq=plan.adds + plan.modifies)
-            tm.that(applied.value.skipped, eq=plan.unchanged)
-            tm.that(_attribute_values(stored_dn, "description"), eq=[description])
+            tests.tm.ok(applied)
+            tests.tm.that(applied.value.synced, eq=plan.adds + plan.modifies)
+            tests.tm.that(applied.value.skipped, eq=plan.unchanged)
+            tests.tm.that(_attribute_values(stored_dn, "description"), eq=[description])
         finally:
-            _ = ldap.delete(new_dn)
-            _ = ldap.delete(stored_dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete(new_dn)
+            _ = tests.ldap.delete(stored_dn)
+            tests.ldap.disconnect()
 
 
 class TestsFlextLdapFindEntryIntegration:
@@ -251,30 +261,34 @@ class TestsFlextLdapFindEntryIntegration:
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """A DN that does not exist reads as a successful empty result."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         absent_dn = f"uid=absent-{uuid4().hex[:8]},{base_dn}"
-        tm.ok(ldap.connect(conn_config))
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            found = ldap.find_entry(absent_dn)
-            tm.ok(found)
-            tm.that(len(found.value.entries), eq=0)
+            found = tests.ldap.find_entry(absent_dn)
+            tests.tm.ok(found)
+            tests.tm.that(len(found.value.entries), eq=0)
         finally:
-            ldap.disconnect()
+            tests.ldap.disconnect()
 
     @staticmethod
     def test_present_entry_reads_the_requested_attributes(
         ldap_container: Mapping[str, t.Scalar],
     ) -> None:
         """A present entry is returned with the attributes asked for."""
-        conn_config = u.Tests.create_connection_config(ldap_container)
+        conn_config = tests.u.Tests.create_connection_config(ldap_container)
         base_dn = str(ldap_container["base_dn"])
         identifier = f"fe-{uuid4().hex[:8]}"
         stored_dn = f"uid={identifier},{base_dn}"
-        tm.ok(ldap.connect(conn_config))
+        tests.tm.ok(tests.ldap.connect(conn_config))
         try:
-            tm.ok(ldap.add(u.Tests.user_entry(stored_dn, identifier, cn="Found Name")))
-            tm.that(_attribute_values(stored_dn, "cn"), eq=["Found Name"])
+            tests.tm.ok(
+                tests.ldap.add(
+                    tests.u.Tests.user_entry(stored_dn, identifier, cn="Found Name")
+                )
+            )
+            tests.tm.that(_attribute_values(stored_dn, "cn"), eq=["Found Name"])
         finally:
-            _ = ldap.delete(stored_dn)
-            ldap.disconnect()
+            _ = tests.ldap.delete(stored_dn)
+            tests.ldap.disconnect()

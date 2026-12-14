@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from flext_ldif import FlextLdif
 
-from flext_ldap import FlextLdap
-from tests import c, m, tm, u
+import flext_ldap
+import tests
+from tests import c, m, tm
 
 
 class TestsFlextLdapBulkUpsert:
@@ -18,7 +19,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_native_snapshots_preserve_rfc_payload_without_entity_audit() -> None:
         """Fresh public plans retain LDAP payload and observations in stable LDIF."""
-        client, writer = FlextLdap(), FlextLdif()
+        client, writer = flext_ldap.FlextLdap(), FlextLdif()
         dn = "uid=future,dc=example,dc=invalid"
         prior_text = (
             f"dn: {dn}\nobjectClass: top\nobjectClass: inetOrgPerson\n"
@@ -76,7 +77,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_clear_on_previously_planned_add_is_a_noop() -> None:
         """A known new entry has no local ACI to clear or fetch."""
-        client = FlextLdap()
+        client = flext_ldap.FlextLdap()
         dn = m.Ldif.DN(value="uid=future,dc=example,dc=invalid")
         future = m.Ldif.Entry(
             dn=dn,
@@ -117,7 +118,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_partial_modify_state_is_carried_to_the_next_phase() -> None:
         """Only the supplier projects changes; the caller carries its final state."""
-        client = FlextLdap()
+        client = flext_ldap.FlextLdap()
         dn = m.Ldif.DN(value="uid=future,dc=example,dc=invalid")
         future = m.Ldif.Entry(
             dn=dn,
@@ -177,7 +178,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_empty_batch_needs_no_directory() -> None:
         """Empty plans and writes do not require a connection."""
-        client = FlextLdap()
+        client = flext_ldap.FlextLdap()
         planned = tm.ok(client.plan_upsert([]))
         tm.that((planned.adds, planned.modifies, planned.unchanged), eq=(0, 0, 0))
         applied = tm.ok(client.batch_upsert([], stop_on_error=True))
@@ -187,7 +188,7 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_acl_wave_preserves_earlier_planned_add_and_observed_effects() -> None:
         """ACL deltas carry their comparison state without becoming ADD payloads."""
-        client = FlextLdap()
+        client = flext_ldap.FlextLdap()
         dn = m.Ldif.DN(value="uid=future,dc=example,dc=invalid")
         future = m.Ldif.Entry(
             dn=dn,
@@ -228,5 +229,5 @@ class TestsFlextLdapBulkUpsert:
     @staticmethod
     def test_old_mutable_counter_input_is_not_a_plan() -> None:
         """A count cannot contradict the actual operation DNs."""
-        with u.Tests.raises(ValueError, match="Extra inputs are not permitted"):
+        with tests.u.Tests.raises(ValueError, match="Extra inputs are not permitted"):
             m.Ldap.UpsertPlan.model_validate({"adds": 1})

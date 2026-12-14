@@ -7,14 +7,21 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from flext_tests import FlextTestsUtilities
-from flext_tests.docker import FlextTestsDocker
 
-from tests import FlextLdapUtilities, c, m, p, settings, t, tk, tm
+import tests
+from tests import FlextLdapUtilities, p
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from flext_tests.docker import FlextTestsDocker
+
+    from tests import t
 
 
 class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
@@ -82,7 +89,7 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                 if isinstance(port, int)
                 else int(port)
                 if isinstance(port, (str, float))
-                else c.Ldap.PORT
+                else tests.c.Ldap.PORT
             )
             if isinstance(port, int):
                 port_value = port
@@ -94,7 +101,7 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                     f"got {type(port).__name__}"
                 )
                 raise TypeError(message)
-            return m.Ldap.ConnectionConfig(
+            return tests.m.Ldap.ConnectionConfig(
                 host=str(ldap_container["host"]),
                 port=port_value,
                 use_ssl=bool(ldap_container["use_ssl"]),
@@ -116,11 +123,11 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                 defaulting to it.
 
             """
-            return m.Ldif.Entry(
-                dn=m.Ldif.DN(value=dn),
-                attributes=m.Ldif.Attributes.model_validate({
+            return tests.m.Ldif.Entry(
+                dn=tests.m.Ldif.DN(value=dn),
+                attributes=tests.m.Ldif.Attributes.model_validate({
                     "attributes": {
-                        "objectClass": list(c.Tests.ADD_WRAPPER_OBJECT_CLASSES),
+                        "objectClass": list(tests.c.Tests.ADD_WRAPPER_OBJECT_CLASSES),
                         "uid": [identifier],
                         "cn": [cn if cn is not None else identifier],
                         "sn": [identifier],
@@ -150,10 +157,10 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                 The resulting ``m.Ldap.ConnectionConfig``.
 
             """
-            endpoint = urlsplit(os.environ[c.Tests.TLS_URL_VAR])
-            return m.Ldap.ConnectionConfig(
-                host=tm.not_none(endpoint.hostname),
-                port=tm.not_none(endpoint.port),
+            endpoint = urlsplit(os.environ[tests.c.Tests.TLS_URL_VAR])
+            return tests.m.Ldap.ConnectionConfig(
+                host=tests.tm.not_none(endpoint.hostname),
+                port=tests.tm.not_none(endpoint.port),
                 use_ssl=True,
                 ca_certs_file=Path(os.environ[ca_file_var]),
                 server_name=(
@@ -166,7 +173,7 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
         @staticmethod
         def assert_connection_bound(connection: p.Ldap.Ldap3Connection) -> None:
             """Assert that an LDAP connection is bound."""
-            tm.that(
+            tests.tm.that(
                 connection.bound,
                 eq=True,
                 msg="LDAP server not responding to bind",
@@ -178,18 +185,18 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
         ) -> None:
             """Assert that server info is available on the connection."""
             server = connection.server
-            info = tm.not_none(server.info)
-            tm.that(info.naming_contexts, none=False)
+            info = tests.tm.not_none(server.info)
+            tests.tm.that(info.naming_contexts, none=False)
 
         @staticmethod
         def assert_models_accessible() -> None:
             """Assert that the project models facade is available."""
-            tm.that(m, none=False)
+            tests.tm.that(tests.m, none=False)
 
         @staticmethod
         def assert_connection_success(result: p.Result[bool]) -> None:
             """Assert that a connection result succeeded."""
-            tm.ok(result)
+            tests.tm.ok(result)
 
         @staticmethod
         def get_docker_control() -> FlextTestsDocker:
@@ -199,7 +206,7 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                 The native shared LDAP controller, without executing it.
 
             """
-            return tk.shared(c.Tests.DOCKER_CONTAINER_NAME)
+            return tests.tk.shared(tests.c.Tests.DOCKER_CONTAINER_NAME)
 
         @staticmethod
         def get_admin_credentials() -> tuple[str, str]:
@@ -211,7 +218,7 @@ class TestsFlextLdapUtilities(FlextTestsUtilities, FlextLdapUtilities):
                 The resulting ``tuple[str, str]``.
 
             """
-            configured = settings.clone(
+            configured = tests.settings.clone(
                 Ldap={
                     "bind_dn": os.environ["FLEXT_LDAP_BIND_DN"],
                     "bind_password": os.environ["FLEXT_LDAP_BIND_PASSWORD"],
