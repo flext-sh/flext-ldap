@@ -9,11 +9,9 @@ from __future__ import annotations
 from collections.abc import Mapping, MutableMapping, MutableSequence, Sequence
 from datetime import datetime
 
-from flext_ldap.adapters._ldap3 import FlextLdapLdap3Wrappers
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
+import flext_ldap
+from flext_ldap import m, p, t
+from flext_ldap.adapters import _ldap3
 
 
 class FlextLdapLdap3ResultExtract:
@@ -143,7 +141,7 @@ class FlextLdapLdap3ResultExtract:
                             str,
                         ):
                             result = m.Ldif.ServerMetadata(
-                                server_type=c.Ldif.ServerTypes(
+                                server_type=flext_ldap.c.Ldif.ServerTypes(
                                     str(normalized["server_type"]),
                                 ),
                             )
@@ -176,7 +174,7 @@ class FlextLdapLdap3ResultExtract:
             elif isinstance(v, (int, float, bool, bytes, datetime)):
                 result[k] = [str(v)]
             elif hasattr(v, "__len__") and hasattr(v, "__getitem__"):
-                result[k] = FlextLdapLdap3Wrappers.value_to_str_list(v)
+                result[k] = _ldap3.FlextLdapLdap3Wrappers.value_to_str_list(v)
             else:
                 empty_values: MutableSequence[str] = []
                 result[k] = empty_values
@@ -196,7 +194,7 @@ class FlextLdapLdap3ResultExtract:
             return None
         metadata_dict: MutableMapping[str, t.Scalar | Sequence[t.Scalar]] = {}
         for raw_key, raw_value in metadata.items():
-            if isinstance(raw_value, c.PRIMITIVES_TYPES):
+            if isinstance(raw_value, flext_ldap.c.PRIMITIVES_TYPES):
                 metadata_dict[raw_key] = raw_value
         return metadata_dict or None
 

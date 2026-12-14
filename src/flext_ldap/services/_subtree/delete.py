@@ -26,10 +26,8 @@ from collections.abc import Sequence
 
 from flext_ldif import r
 
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.utilities import u
+import flext_ldap
+from flext_ldap import p
 
 
 class FlextLdapServicesSubtreeDelete:
@@ -91,7 +89,9 @@ class FlextLdapServicesSubtreeDelete:
         for entry_dn in ordered_dns:
             delete_result = self._ops.delete(entry_dn)
             if delete_result.failure:
-                cause = u.to_str(delete_result.error, default="Unknown error")
+                cause = flext_ldap.u.to_str(
+                    delete_result.error, default="Unknown error"
+                )
                 return r[p.Ldap.SubtreeDeleteResult].fail(
                     f"Subtree delete stopped at dn={entry_dn} "
                     f"(deleted_count={deleted_count}, base_dn={base_dn}): {cause}",
@@ -99,12 +99,14 @@ class FlextLdapServicesSubtreeDelete:
             deleted_count += 1
         self._ops.logger.info(
             "Subtree deleted",
-            operation=c.Ldap.OperationName.SUBTREE_DELETE,
+            operation=flext_ldap.c.Ldap.OperationName.SUBTREE_DELETE,
             base_dn=base_dn,
             deleted_count=deleted_count,
         )
         return r[p.Ldap.SubtreeDeleteResult].ok(
-            m.Ldap.SubtreeDeleteResult(base_dn=base_dn, deleted_count=deleted_count),
+            flext_ldap.m.Ldap.SubtreeDeleteResult(
+                base_dn=base_dn, deleted_count=deleted_count
+            ),
         )
 
     def _collect_subtree_dns(self, base_dn: str) -> p.Result[Sequence[str]]:
@@ -114,11 +116,11 @@ class FlextLdapServicesSubtreeDelete:
             The resulting ``p.Result[Sequence[str]]``.
 
         """
-        search_options = m.Ldap.SearchOptions(
+        search_options = flext_ldap.m.Ldap.SearchOptions(
             base_dn=base_dn,
-            scope=c.Ldap.SearchScope.SUBTREE,
-            filter_str=c.Ldap.ALL_ENTRIES_FILTER,
-            attributes=[c.Ldap.AttributeName.NO_ATTRIBUTES],
+            scope=flext_ldap.c.Ldap.SearchScope.SUBTREE,
+            filter_str=flext_ldap.c.Ldap.ALL_ENTRIES_FILTER,
+            attributes=[flext_ldap.c.Ldap.AttributeName.NO_ATTRIBUTES],
         )
         search_result = self._ops.search(search_options)
         if search_result.failure:

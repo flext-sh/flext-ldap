@@ -15,12 +15,9 @@ from typing import override
 
 from flext_ldif import r
 
+import flext_ldap
+from flext_ldap import c, p, t
 from flext_ldap.adapters import FlextLdapAdapterHost
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
-from flext_ldap.utilities import u
 
 
 class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
@@ -59,8 +56,8 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         adapter = self._ensure_adapter()
         concrete_config = (
             connection_config
-            if isinstance(connection_config, m.Ldap.ConnectionConfig)
-            else m.Ldap.ConnectionConfig.model_validate(connection_config)
+            if isinstance(connection_config, flext_ldap.m.Ldap.ConnectionConfig)
+            else flext_ldap.m.Ldap.ConnectionConfig.model_validate(connection_config)
         )
 
         def connect_once() -> p.Result[bool]:
@@ -76,7 +73,7 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             return r[bool].fail(connect_result.error)
 
         result: p.Result[bool] = (
-            u.retry(
+            flext_ldap.u.retry(
                 operation=connect_once,
                 max_attempts=max_retries,
                 delay_seconds=retry_delay,
@@ -126,15 +123,15 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         """
         concrete_config = (
             connection_config
-            if isinstance(connection_config, m.Ldap.ConnectionConfig)
-            else m.Ldap.ConnectionConfig.model_validate(connection_config)
+            if isinstance(connection_config, flext_ldap.m.Ldap.ConnectionConfig)
+            else flext_ldap.m.Ldap.ConnectionConfig.model_validate(connection_config)
         )
         if not concrete_config.bind_dn or not concrete_config.bind_password:
             return r[p.Ldap.BindAnswer].fail(
                 str(c.Ldap.ErrorMessage.BIND_CREDENTIALS_REQUIRED),
                 error_code=c.ErrorCode.VALIDATION_ERROR,
             )
-        return u.Ldap.bind_account(
+        return flext_ldap.u.Ldap.bind_account(
             concrete_config,
             user=concrete_config.bind_dn,
             password=concrete_config.bind_password,
@@ -157,9 +154,9 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         _ = kwargs
         if self.is_connected:
             return r[p.Ldap.SearchResult].ok(
-                m.Ldap.SearchResult(
+                flext_ldap.m.Ldap.SearchResult(
                     entries=[],
-                    search_options=m.Ldap.SearchOptions(
+                    search_options=flext_ldap.m.Ldap.SearchOptions(
                         base_dn=c.Ldap.EXAMPLE_BASE_DN,
                         filter_str=c.Ldap.ALL_ENTRIES_FILTER,
                     ),
@@ -180,7 +177,7 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         if root_dse.failure:
             error_message = f"Failed to query rootDSE: {root_dse.error}"
             raise RuntimeError(error_message)
-        self._server_type = u.Ldap.detect_from_root_dse(root_dse.value)
+        self._server_type = flext_ldap.u.Ldap.detect_from_root_dse(root_dse.value)
         self.logger.info(
             "Server type detected automatically",
             operation=c.Ldap.OperationName.CONNECT,

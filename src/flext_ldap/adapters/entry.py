@@ -30,10 +30,14 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping, MutableSequence, Sequence
-from typing import override
+from collections.abc import MutableMapping, MutableSequence, Sequence
+from typing import TYPE_CHECKING, override
 
-from flext_ldap import c, e, m, p, r, s, t, u
+import flext_ldap
+from flext_ldap import c, m, p, s, t, u
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class FlextLdapEntryAdapter(s[bool]):
@@ -129,7 +133,7 @@ class FlextLdapEntryAdapter(s[bool]):
                 and always ready
 
         """
-        return r[bool].ok(value=True)
+        return flext_ldap.r[bool].ok(value=True)
 
     def ldap3_to_ldif_entry(
         self,
@@ -179,7 +183,7 @@ class FlextLdapEntryAdapter(s[bool]):
                 error=str(exc),
                 error_type=type(exc).__name__,
             )
-            return e.fail_operation("create Entry", exc)
+            return flext_ldap.e.fail_operation("create Entry", exc)
 
     def _build_ldif_entry_from_ldap3(
         self,
@@ -264,13 +268,15 @@ class FlextLdapEntryAdapter(s[bool]):
 
         """
         if entry.attributes is None:
-            return e.fail_validation("entry.attributes", error="missing")
+            return flext_ldap.e.fail_validation("entry.attributes", error="missing")
         ldif_attrs = entry.attributes
         attrs_dict = ldif_attrs.attributes
         if not attrs_dict:
-            return e.fail_validation("entry.attributes", error="empty")
+            return flext_ldap.e.fail_validation("entry.attributes", error="empty")
         try:
-            return r[t.Ldap.OperationAttributes].ok(u.Ldap.attr_to_str_list(attrs_dict))
+            return flext_ldap.r[t.Ldap.OperationAttributes].ok(
+                u.Ldap.attr_to_str_list(attrs_dict)
+            )
         except c.EXC_BASIC_TYPE as exc:
             dn_value = (
                 getattr(entry.dn, "value", entry.dn)
@@ -289,7 +295,9 @@ class FlextLdapEntryAdapter(s[bool]):
                 error=str(exc),
                 error_type=type(exc).__name__,
             )
-            return e.fail_operation("convert attributes to ldap3 format", exc)
+            return flext_ldap.e.fail_operation(
+                "convert attributes to ldap3 format", exc
+            )
 
     @staticmethod
     def _convert_ldap3_value_to_list(

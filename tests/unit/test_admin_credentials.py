@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests import settings, tm, u
+import tests
 
 
 class TestsFlextLdapAdminCredentials:
@@ -28,27 +28,27 @@ class TestsFlextLdapAdminCredentials:
         }
         del configured[missing]
         with (
-            u.Tests.env_vars_context(configured, vars_to_clear=(missing,)),
+            tests.u.Tests.env_vars_context(configured, vars_to_clear=(missing,)),
             pytest.raises(KeyError) as failure,
         ):
-            u.Tests.get_admin_credentials()
-        tm.that(failure.value.args, eq=(missing,))
+            tests.u.Tests.get_admin_credentials()
+        tests.tm.that(failure.value.args, eq=(missing,))
 
     @staticmethod
     def test_each_read_uses_current_credentials_without_mutating_settings() -> None:
         """Repeated reads observe changed inputs and preserve the settings owner."""
-        original = settings.Ldap.model_dump()
+        original = tests.settings.Ldap.model_dump()
         for _ in range(2):
             configured = {
                 "FLEXT_LDAP_BIND_DN": f"cn={uuid4().hex}",
                 "FLEXT_LDAP_BIND_PASSWORD": uuid4().hex,
             }
-            with u.Tests.env_vars_context(configured):
-                tm.that(
-                    u.Tests.get_admin_credentials(),
+            with tests.u.Tests.env_vars_context(configured):
+                tests.tm.that(
+                    tests.u.Tests.get_admin_credentials(),
                     eq=(
                         configured["FLEXT_LDAP_BIND_DN"],
                         configured["FLEXT_LDAP_BIND_PASSWORD"],
                     ),
                 )
-        tm.that(settings.Ldap.model_dump(), eq=original)
+        tests.tm.that(tests.settings.Ldap.model_dump(), eq=original)

@@ -7,10 +7,13 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, MutableMapping, MutableSequence, Sequence
-from typing import ClassVar
+from typing import TYPE_CHECKING
 
 from flext_ldif import FlextLdifTypes
 from ldap3.core.exceptions import LDAPException as _Ldap3LDAPException
+
+if TYPE_CHECKING:
+    from typing import ClassVar
 
 
 class FlextLdapTypesLdap:

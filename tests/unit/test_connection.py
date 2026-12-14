@@ -12,10 +12,15 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 
-from tests import c, ldap, m, p, u
+import tests
+
+if TYPE_CHECKING:
+    from tests import p
+
 
 pytestmark = [pytest.mark.unit]
 
@@ -27,9 +32,9 @@ class TestsFlextLdapConnection:
     @staticmethod
     def _isolated_disconnected_facade() -> Iterator[None]:
         """Guarantee each test starts and ends from a disconnected facade."""
-        ldap.disconnect()
+        tests.ldap.disconnect()
         yield
-        ldap.disconnect()
+        tests.ldap.disconnect()
 
     @staticmethod
     def _invalid_config() -> p.Ldap.ConnectionConfig:
@@ -39,26 +44,26 @@ class TestsFlextLdapConnection:
             The resulting ``m.Ldap.ConnectionConfig``.
 
         """
-        return m.Ldap.ConnectionConfig(
-            host=c.Tests.CONFIG_INVALID_HOST,
-            port=c.Ldap.PORT,
-            bind_dn=c.Tests.BIND_ADMIN_DN,
-            bind_password=c.Tests.BIND_ADMIN_PASSWORD,
+        return tests.m.Ldap.ConnectionConfig(
+            host=tests.c.Tests.CONFIG_INVALID_HOST,
+            port=tests.c.Ldap.PORT,
+            bind_dn=tests.c.Tests.BIND_ADMIN_DN,
+            bind_password=tests.c.Tests.BIND_ADMIN_PASSWORD,
         )
 
     @staticmethod
     def test_is_connected_is_false_before_any_connection() -> None:
         """A freshly obtained facade reports no active connection."""
-        u.Tests.that(ldap.is_connected, eq=False)
+        tests.u.Tests.that(tests.ldap.is_connected, eq=False)
 
     @staticmethod
     def test_execute_without_connection_fails_with_not_connected() -> None:
         """execute() surfaces a NOT_CONNECTED failure when unbound."""
-        error = u.Tests.fail(ldap.execute())
+        error = tests.u.Tests.fail(tests.ldap.execute())
 
-        u.Tests.that(
+        tests.u.Tests.that(
             error.lower(),
-            contains=str(c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
+            contains=str(tests.c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
         )
 
     @pytest.mark.parametrize("auto_retry", [False, True])
@@ -73,45 +78,45 @@ class TestsFlextLdapConnection:
         requested: the returned ``r[bool]`` is a failure and ``is_connected``
         remains ``False`` (no partial-success invention).
         """
-        result = ldap.connect(
+        result = tests.ldap.connect(
             self._invalid_config(),
             auto_retry=auto_retry,
             max_retries=1,
             retry_delay=0.0,
         )
 
-        error = u.Tests.fail(result)
-        u.Tests.that(error, none=False)
-        u.Tests.that(ldap.is_connected, eq=False)
+        error = tests.u.Tests.fail(result)
+        tests.u.Tests.that(error, none=False)
+        tests.u.Tests.that(tests.ldap.is_connected, eq=False)
 
     @staticmethod
     def test_disconnect_is_idempotent_and_preserves_failure_semantics() -> None:
         """Repeated disconnect() calls are safe and keep execute() failing."""
-        ldap.disconnect()
-        ldap.disconnect()
+        tests.ldap.disconnect()
+        tests.ldap.disconnect()
 
-        u.Tests.that(ldap.is_connected, eq=False)
-        error = u.Tests.fail(ldap.execute())
-        u.Tests.that(
+        tests.u.Tests.that(tests.ldap.is_connected, eq=False)
+        error = tests.u.Tests.fail(tests.ldap.execute())
+        tests.u.Tests.that(
             error.lower(),
-            contains=str(c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
+            contains=str(tests.c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
         )
 
     @staticmethod
     def test_context_manager_yields_same_facade() -> None:
         """The context manager binds the facade itself as the ``as`` target."""
-        with ldap as client:
-            u.Tests.that(client is ldap, eq=True)
+        with tests.ldap as client:
+            tests.u.Tests.that(client is tests.ldap, eq=True)
 
     @staticmethod
     def test_context_manager_exit_leaves_facade_disconnected() -> None:
         """Leaving the context disconnects and keeps NOT_CONNECTED semantics."""
-        with ldap as client:
-            u.Tests.that(client.is_connected, eq=False)
+        with tests.ldap as client:
+            tests.u.Tests.that(client.is_connected, eq=False)
 
-        u.Tests.that(ldap.is_connected, eq=False)
-        error = u.Tests.fail(ldap.execute())
-        u.Tests.that(
+        tests.u.Tests.that(tests.ldap.is_connected, eq=False)
+        error = tests.u.Tests.fail(tests.ldap.execute())
+        tests.u.Tests.that(
             error.lower(),
-            contains=str(c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
+            contains=str(tests.c.Ldap.ErrorMessage.NOT_CONNECTED).lower(),
         )

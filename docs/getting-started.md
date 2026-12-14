@@ -118,7 +118,7 @@ Clean Architecture + DDD + Railway-oriented programming
 Install from PyPI:
 
 ```bash
-pip install flext-ldap
+ai-hub run -- pip install flext-ldap
 # or provision the workspace checkout
 make setup
 ```
@@ -131,7 +131,7 @@ Clone and setup development environment:
 git clone <repository-url>
 cd flext-ldap
 make setup      # Install dependencies, pre-commit hooks, dev tools
-make check   # Run quality checks to verify installation
+ai-hub run -- make check   # Run quality checks to verify installation
 ```
 
 ### **Verify Installation**
@@ -139,7 +139,7 @@ make check   # Run quality checks to verify installation
 Test your installation:
 
 ```bash
-python -c "from flext_ldap.api import ldap; u.Cli.print('Installation successful')"
+ai-hub run -- python -c "from flext_ldap.api import ldap; u.Cli.print('Installation successful')"
 ```
 
 ---
@@ -582,7 +582,7 @@ make ldap-test-server-stop
 
 ```bash
 # Run all tests
-make test
+ai-hub run -- make test
 
 # Run specific test categories
 pytest tests/unit/           # Unit tests
@@ -598,10 +598,10 @@ pytest --cov=src/flext_ldap
 ```bash
 # Daily development cycle
 make format     # Auto-format code
-make lint       # Check code style
+ai-hub run -- make lint       # Check code style
 make type-check # Verify type annotations
-make test       # Run tests
-make check   # Complete quality pipeline
+ai-hub run -- make test       # Run tests
+ai-hub run -- make check   # Complete quality pipeline
 ```
 
 ---

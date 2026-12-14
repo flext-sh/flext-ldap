@@ -7,17 +7,20 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import inspect
-from collections.abc import Mapping, MutableMapping
+from collections.abc import MutableMapping
 from typing import TYPE_CHECKING
 
 from flext_ldif import r
 
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
+import flext_ldap
+from flext_ldap import m, p
 from flext_ldap.services import FlextLdapOperations
-from flext_ldap.typings import t
-from flext_ldap.utilities import u
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from flext_ldap import t
+
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -41,7 +44,7 @@ class FlextLdapSync(FlextLdapOperations):
             return False
         try:
             signature: inspect.Signature = inspect.signature(callback)
-        except c.EXC_BASIC_TYPE as exc:
+        except flext_ldap.c.EXC_BASIC_TYPE as exc:
             msg = f"progress_callback {callback!r} has an uninspectable signature"
             raise TypeError(msg) from exc
         parameter_count: int = len(signature.parameters)
@@ -52,7 +55,7 @@ class FlextLdapSync(FlextLdapOperations):
         """Return ``True`` when callback expects the multi-phase signature."""
         return FlextLdapSync._callback_expects_parameters(
             callback,
-            c.Ldap.MULTI_PHASE_PARAM_COUNT,
+            flext_ldap.c.Ldap.MULTI_PHASE_PARAM_COUNT,
         )
 
     @staticmethod
@@ -60,7 +63,7 @@ class FlextLdapSync(FlextLdapOperations):
         """Return ``True`` when callback expects the single-phase signature."""
         return FlextLdapSync._callback_expects_parameters(
             callback,
-            c.Ldap.SINGLE_PHASE_PARAM_COUNT,
+            flext_ldap.c.Ldap.SINGLE_PHASE_PARAM_COUNT,
         )
 
     @staticmethod
@@ -120,14 +123,15 @@ class FlextLdapSync(FlextLdapOperations):
             param_count = len(sig.parameters)
             msg = (
                 f"progress_callback has {param_count} parameters but must have "
-                f"{c.Ldap.SINGLE_PHASE_PARAM_COUNT} (single-phase) or "
-                f"{c.Ldap.MULTI_PHASE_PARAM_COUNT} (multi-phase)"
+                f"{flext_ldap.c.Ldap.SINGLE_PHASE_PARAM_COUNT} (single-phase) or "
+                f"{flext_ldap.c.Ldap.MULTI_PHASE_PARAM_COUNT} (multi-phase)"
             )
-        except c.EXC_TYPE_VALIDATION:
+        except flext_ldap.c.EXC_TYPE_VALIDATION:
             msg = (
                 f"progress_callback {callback!r} has an incompatible signature: "
-                f"must have {c.Ldap.SINGLE_PHASE_PARAM_COUNT} (single-phase) or "
-                f"{c.Ldap.MULTI_PHASE_PARAM_COUNT} (multi-phase) parameters"
+                f"must have {flext_ldap.c.Ldap.SINGLE_PHASE_PARAM_COUNT} "
+                f"(single-phase) or "
+                f"{flext_ldap.c.Ldap.MULTI_PHASE_PARAM_COUNT} (multi-phase) parameters"
             )
         raise TypeError(msg)
 
@@ -150,7 +154,7 @@ class FlextLdapSync(FlextLdapOperations):
 
         """
         sync_config = settings or m.Ldap.SyncPhaseConfig()
-        start_time = u.now()
+        start_time = flext_ldap.u.now()
         phase_results: MutableMapping[str, p.Ldap.PhaseSyncResult] = {}
         overall_success = True
         for phase_name, phase_file in phase_files.items():
@@ -199,7 +203,7 @@ class FlextLdapSync(FlextLdapOperations):
             total_failed=total_failed,
             total_skipped=total_skipped,
             overall_success_rate=overall_success_rate,
-            total_duration_seconds=(u.now() - start_time).total_seconds(),
+            total_duration_seconds=(flext_ldap.u.now() - start_time).total_seconds(),
             overall_success=overall_success,
         )
         if not overall_success:
@@ -230,7 +234,7 @@ class FlextLdapSync(FlextLdapOperations):
 
         """
         sync_config = settings or m.Ldap.SyncPhaseConfig()
-        start_time = u.now()
+        start_time = flext_ldap.u.now()
         parse_result = self._ldif.parse_ldif_file(
             ldif_file_path,
             server_type=sync_config.server_type,
@@ -263,7 +267,7 @@ class FlextLdapSync(FlextLdapOperations):
             error_msg = batch_result.error or "Unknown error"
             return r[p.Ldap.PhaseSyncResult].fail_op("Batch sync", error_msg)
         batch_stats = batch_result.value
-        duration = (u.now() - start_time).total_seconds()
+        duration = (flext_ldap.u.now() - start_time).total_seconds()
         total_processed = batch_stats.synced + batch_stats.failed + batch_stats.skipped
         success_rate = (
             (batch_stats.synced + batch_stats.skipped) / total_processed * 100

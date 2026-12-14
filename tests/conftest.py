@@ -10,7 +10,8 @@ from collections.abc import Generator, Mapping
 
 import pytest
 
-from tests import c, t, u
+import tests
+from tests import t
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -28,7 +29,7 @@ def ldap_container() -> Generator[Mapping[str, t.Scalar]]:
         Connection facts with the shared service lease held for this test only.
 
     """
-    docker = u.Tests.get_docker_control()
+    docker = tests.u.Tests.get_docker_control()
     with docker.lease():
         info = docker.verify().unwrap()
         environment = docker.fetch_container_environment(
@@ -36,10 +37,12 @@ def ldap_container() -> Generator[Mapping[str, t.Scalar]]:
             ("LDAP_BASE_DN", "LDAP_ADMIN_PASSWORD"),
         ).unwrap()
         base = environment["LDAP_BASE_DN"].get_secret_value()
-        port = u.Tests.resolve_host_port(info, c.Tests.DOCKER_CONTAINER_PORT).unwrap()
+        port = tests.u.Tests.resolve_host_port(
+            info, tests.c.Tests.DOCKER_CONTAINER_PORT
+        ).unwrap()
         yield {
-            "server_url": f"ldap://{c.LOCALHOST}:{port}",
-            "host": c.LOCALHOST,
+            "server_url": f"ldap://{tests.c.LOCALHOST}:{port}",
+            "host": tests.c.LOCALHOST,
             "bind_dn": f"cn=admin,{base}",
             "password": environment["LDAP_ADMIN_PASSWORD"].get_secret_value(),
             "base_dn": base,

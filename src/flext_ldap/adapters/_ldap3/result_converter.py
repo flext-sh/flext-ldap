@@ -10,13 +10,16 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Mapping, MutableSequence, Sequence
+from typing import TYPE_CHECKING
 
 from flext_ldif import r
 
+import flext_ldap
+from flext_ldap import p
 from flext_ldap.adapters._ldap3 import FlextLdapLdap3ResultExtract
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
+
+if TYPE_CHECKING:
+    from flext_ldap import t
 
 
 class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
@@ -81,12 +84,12 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
             return r[Sequence[p.Ldif.Entry]].ok([])
         entries: MutableSequence[p.Ldif.Entry] = []
         for entry_raw in entries_raw:
-            if isinstance(entry_raw, m.Ldif.Entry):
+            if isinstance(entry_raw, flext_ldap.m.Ldif.Entry):
                 entries.append(entry_raw)
                 continue
             metadata = FlextLdapLdap3ResultConverter.extract_metadata(entry_raw)
             entries.append(
-                m.Ldif.Entry(
+                flext_ldap.m.Ldif.Entry(
                     dn=FlextLdapLdap3ResultConverter.extract_dn(entry_raw),
                     attributes=FlextLdapLdap3ResultConverter.extract_attributes(
                         entry_raw,
@@ -96,7 +99,7 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
                     metadata=(
                         None
                         if metadata is None
-                        else m.Ldif.ServerMetadata.model_validate(
+                        else flext_ldap.m.Ldif.ServerMetadata.model_validate(
                             metadata, from_attributes=True
                         )
                     ),

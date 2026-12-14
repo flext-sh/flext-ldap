@@ -6,10 +6,14 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from flext_ldap import c, m, p, r, t, u
+import flext_ldap
+from flext_ldap import c, m, p, t
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 
 @dataclass(frozen=True, repr=False)
@@ -41,10 +45,10 @@ class FlextLdapServicesUpsertReader:
                 c.Ldap.REAL_ATTRIBUTES_ONLY_CONTROL_OID
             )
             if supported.failure:
-                return r[list[p.Ldap.SearchOptions]].from_failure(supported)
+                return flext_ldap.r[list[p.Ldap.SearchOptions]].from_failure(supported)
             if supported.value:
                 controls = ((c.Ldap.REAL_ATTRIBUTES_ONLY_CONTROL_OID, True, None),)
-        return r[list[p.Ldap.SearchOptions]].ok([
+        return flext_ldap.r[list[p.Ldap.SearchOptions]].ok([
             m.Ldap.SearchOptions(
                 base_dn=e.dn_str,
                 scope=c.Ldap.SearchScope.BASE,
@@ -71,20 +75,20 @@ class FlextLdapServicesUpsertReader:
         """
         executed = self._ops.search_many(queries)
         if executed.failure:
-            return r[dict[str, p.Ldif.Entry]].from_failure(executed)
+            return flext_ldap.r[dict[str, p.Ldif.Entry]].from_failure(executed)
         entries: dict[str, p.Ldif.Entry] = {}
         for found in executed.value:
             if found.failure:
                 if self._ops.no_such_object_error(str(found.error)):
                     continue
-                return r[dict[str, p.Ldif.Entry]].from_failure(found)
+                return flext_ldap.r[dict[str, p.Ldif.Entry]].from_failure(found)
             for entry in found.value.entries:
                 key = self._key(entry.dn_str, keys)
                 if key.failure:
-                    return r[dict[str, p.Ldif.Entry]].from_failure(key)
+                    return flext_ldap.r[dict[str, p.Ldif.Entry]].from_failure(key)
                 if key.value in requested:
                     entries[key.value] = entry
-        return r[dict[str, p.Ldif.Entry]].ok(entries)
+        return flext_ldap.r[dict[str, p.Ldif.Entry]].ok(entries)
 
     @staticmethod
     def _key(dn: str, keys: dict[str, str]) -> p.Result[str]:
@@ -95,11 +99,11 @@ class FlextLdapServicesUpsertReader:
 
         """
         if dn not in keys:
-            key = u.Ldif.dn_key(dn)
+            key = flext_ldap.u.Ldif.dn_key(dn)
             if key.failure:
                 return key
             keys[dn] = key.value
-        return r[str].ok(keys[dn])
+        return flext_ldap.r[str].ok(keys[dn])
 
     def read(
         self,
@@ -134,7 +138,7 @@ class FlextLdapServicesUpsertReader:
         for attributes, group in groups.items():
             queries = self._requests(group, attributes)
             if queries.failure:
-                return r[_Observed].from_failure(queries)
+                return flext_ldap.r[_Observed].from_failure(queries)
             for entry in group:
                 observed.explicit[keys[entry.dn_str]] = frozenset(
                     a.lower()
@@ -145,6 +149,6 @@ class FlextLdapServicesUpsertReader:
                 queries.value, {keys[entry.dn_str] for entry in group}, keys
             )
             if found.failure:
-                return r[_Observed].from_failure(found)
+                return flext_ldap.r[_Observed].from_failure(found)
             observed.entries.update(found.value)
-        return r[_Observed].ok(observed)
+        return flext_ldap.r[_Observed].ok(observed)

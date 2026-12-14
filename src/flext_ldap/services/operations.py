@@ -15,19 +15,18 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import operator
-from collections.abc import Sequence
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from flext_ldif import ldif, r
 
+import flext_ldap
+from flext_ldap import m, p, t
 from flext_ldap.adapters import FlextLdapAdapterHost
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
 from flext_ldap.services._subtree import FlextLdapServicesSubtreeDelete
 from flext_ldap.services._upsert import FlextLdapServicesUpsertHandler
-from flext_ldap.typings import t
-from flext_ldap.utilities import u
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
@@ -111,7 +110,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             True if error indicates entry exists, False otherwise.
 
         """
-        return bool(c.Ldap.ENTRY_ALREADY_EXISTS_RE.search(error_message))
+        return bool(flext_ldap.c.Ldap.ENTRY_ALREADY_EXISTS_RE.search(error_message))
 
     @staticmethod
     def no_such_object_error(error_message: str) -> bool:
@@ -120,7 +119,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         The single classifier of ``noSuchObject``: every absence-aware read
         goes through :meth:`find_entry` instead of matching error text.
         """
-        return bool(c.Ldap.NO_SUCH_OBJECT_RE.search(error_message))
+        return bool(flext_ldap.c.Ldap.NO_SUCH_OBJECT_RE.search(error_message))
 
     def find_entry(
         self,
@@ -146,7 +145,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             options = options.model_copy(update={"attributes": list(attributes)})
         found = self.search(options)
         if found.failure and self.no_such_object_error(
-            u.to_str(found.error, default=""),
+            flext_ldap.u.to_str(found.error, default=""),
         ):
             return r[p.Ldap.SearchResult].ok(
                 m.Ldap.SearchResult(entries=[], search_options=options),
@@ -192,13 +191,15 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         current_server = None
         if current_server_raw is not None:
             try:
-                current_server = u.Ldif.normalize_server_type(str(current_server_raw))
+                current_server = flext_ldap.u.Ldif.normalize_server_type(
+                    str(current_server_raw)
+                )
             except ValueError as exc:
                 return r[p.Ldap.OperationResult].fail(
                     f"Failed to normalize current server type: {exc}",
                     exception=exc,
                 )
-        target_server = u.Ldif.normalize_server_type(self._server_type)
+        target_server = flext_ldap.u.Ldif.normalize_server_type(self._server_type)
         if current_server is not None and current_server != target_server:
             conversion_result = ldif.convert_model(
                 current_server,
@@ -264,9 +265,9 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             The resulting ``p.Result[p.Ldif.DN]``.
 
         """
-        return u.try_(
+        return flext_ldap.u.try_(
             lambda: (
-                m.Ldif.DN(value=u.Ldif.resolve_dn_value(dn))
+                m.Ldif.DN(value=flext_ldap.u.Ldif.resolve_dn_value(dn))
                 if isinstance(dn, str)
                 else (dn if isinstance(dn, m.Ldif.DN) else m.Ldif.DN.model_validate(dn))
             ),
@@ -402,7 +403,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         for prepared in operations:
             entry = self._ldif.write_to_string(
                 [prepared.entry],
-                server_type=c.Ldif.ServerTypes.RFC,
+                server_type=flext_ldap.c.Ldif.ServerTypes.RFC,
                 format_options=options,
             )
             if entry.failure:
@@ -411,7 +412,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             if prepared.observed_entry is not None:
                 observation = self._ldif.write_to_string(
                     [prepared.observed_entry],
-                    server_type=c.Ldif.ServerTypes.RFC,
+                    server_type=flext_ldap.c.Ldif.ServerTypes.RFC,
                     format_options=options,
                 )
                 if observation.failure:
@@ -443,14 +444,16 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
 
         """
         if not self.is_connected:
-            return r[p.Ldap.SearchResult].fail(c.Ldap.ErrorMessage.NOT_CONNECTED)
-        base_dn: str = c.Ldap.EXAMPLE_BASE_DN
+            return r[p.Ldap.SearchResult].fail(
+                flext_ldap.c.Ldap.ErrorMessage.NOT_CONNECTED
+            )
+        base_dn: str = flext_ldap.c.Ldap.EXAMPLE_BASE_DN
         return r[p.Ldap.SearchResult].ok(
             m.Ldap.SearchResult(
                 entries=[],
                 search_options=m.Ldap.SearchOptions(
                     base_dn=base_dn,
-                    filter_str=c.Ldap.ALL_ENTRIES_FILTER,
+                    filter_str=flext_ldap.c.Ldap.ALL_ENTRIES_FILTER,
                 ),
             ),
         )
@@ -581,9 +584,12 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         """Update batch stats from upsert result."""
         if upsert_result.success:
             match upsert_result.value.operation:
-                case c.Ldap.UpsertOperation.SKIPPED:
+                case flext_ldap.c.Ldap.UpsertOperation.SKIPPED:
                     stats.skipped += 1
-                case c.Ldap.UpsertOperation.ADDED | c.Ldap.UpsertOperation.MODIFIED:
+                case (
+                    flext_ldap.c.Ldap.UpsertOperation.ADDED
+                    | flext_ldap.c.Ldap.UpsertOperation.MODIFIED
+                ):
                     stats.synced += 1
                 case _:
                     stats.failed += 1
@@ -597,7 +603,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
         else:
             stats.failed += 1
             entry_dn_sliced: str = (
-                entry_dn[: c.Ldap.DN_TRUNCATION_LENGTH] if entry_dn else ""
+                entry_dn[: flext_ldap.c.Ldap.DN_TRUNCATION_LENGTH] if entry_dn else ""
             )
             error_msg = (upsert_result.error or "")[:200]
             self.logger.error(

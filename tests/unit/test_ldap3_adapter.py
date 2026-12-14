@@ -15,8 +15,10 @@ from enum import StrEnum, unique
 
 import pytest
 
-from flext_ldap.adapters import FlextLdapAdapterHost, FlextLdapLdap3Adapter
-from tests import c, m, tm, u
+import tests
+from flext_ldap import adapters
+from flext_ldap.adapters import FlextLdapLdap3Adapter
+from tests import c
 
 pytestmark = pytest.mark.unit
 
@@ -51,8 +53,8 @@ class TestsFlextLdapLdap3Adapter:
     ) -> None:
         """Verify fresh adapter reports not connected."""
         # Arrange / Act / Assert — public property contract on a new adapter.
-        u.Tests.that(adapter.is_connected, eq=False)
-        u.Tests.that(adapter.connection, eq=None)
+        tests.u.Tests.that(adapter.is_connected, eq=False)
+        tests.u.Tests.that(adapter.connection, eq=None)
 
     @pytest.mark.parametrize("op", list(DisconnectedOp))
     def test_operations_fail_when_not_connected(
@@ -66,31 +68,31 @@ class TestsFlextLdapLdap3Adapter:
         needle = c.Tests.LDAP3_ADAPTER_NOT_CONNECTED_ERROR
         match op:
             case self.DisconnectedOp.EXECUTE:
-                u.Tests.fail(adapter.execute(), has=needle)
+                tests.u.Tests.fail(adapter.execute(), has=needle)
             case self.DisconnectedOp.ADD:
-                entry = m.Ldif.Entry(
-                    dn=m.Ldif.DN(value=c.Tests.RFC_DEFAULT_BASE_DN),
-                    attributes=m.Ldif.Attributes(attributes={}),
+                entry = tests.m.Ldif.Entry(
+                    dn=tests.m.Ldif.DN(value=c.Tests.RFC_DEFAULT_BASE_DN),
+                    attributes=tests.m.Ldif.Attributes(attributes={}),
                     domain_events=[],
                 )
-                u.Tests.fail(adapter.add(entry), has=needle)
+                tests.u.Tests.fail(adapter.add(entry), has=needle)
             case self.DisconnectedOp.DELETE:
-                u.Tests.fail(
+                tests.u.Tests.fail(
                     adapter.delete(c.Tests.RFC_DEFAULT_BASE_DN),
                     has=needle,
                 )
             case self.DisconnectedOp.MODIFY:
-                u.Tests.fail(
+                tests.u.Tests.fail(
                     adapter.modify(c.Tests.RFC_DEFAULT_BASE_DN, {}),
                     has=needle,
                 )
             case self.DisconnectedOp.SEARCH:
-                options = m.Ldap.SearchOptions(
+                options = tests.m.Ldap.SearchOptions(
                     base_dn=c.Tests.RFC_DEFAULT_BASE_DN,
                     filter_str=c.Tests.SEARCH_FILTER_CN,
                     scope=c.Ldap.SearchScope.SUBTREE,
                 )
-                u.Tests.fail(adapter.search_many([options]), has=needle)
+                tests.u.Tests.fail(adapter.search_many([options]), has=needle)
 
     @staticmethod
     def test_disconnect_is_idempotent_and_keeps_state_unbound(
@@ -101,8 +103,8 @@ class TestsFlextLdapLdap3Adapter:
         # nothing and leaves the observable state unbound; repeat is safe.
         adapter.disconnect()
         adapter.disconnect()
-        u.Tests.that(adapter.is_connected, eq=False)
-        u.Tests.that(adapter.connection, eq=None)
+        tests.u.Tests.that(adapter.is_connected, eq=False)
+        tests.u.Tests.that(adapter.connection, eq=None)
 
     @pytest.mark.parametrize("case", list(c.Tests.Ldap3ServerCase))
     @staticmethod
@@ -114,7 +116,7 @@ class TestsFlextLdapLdap3Adapter:
         # contract is a Server object addressing the requested host/port
         # across plain / SSL / TLS transport modes.
         port, use_ssl, use_tls = c.Tests.LDAP3_SERVER_SCENARIOS[case]
-        settings = m.Ldap.ConnectionConfig(
+        settings = tests.m.Ldap.ConnectionConfig(
             host=c.LOCALHOST,
             port=port,
             use_ssl=use_ssl,
@@ -124,12 +126,12 @@ class TestsFlextLdapLdap3Adapter:
 
         server = FlextLdapLdap3Adapter.ConnectionManager.create_server(settings)
 
-        tm.that(server, none=False)
-        u.Tests.that(
+        tests.tm.that(server, none=False)
+        tests.u.Tests.that(
             getattr(server, c.Tests.FIELD_HOST, c.Tests.STRING_EMPTY),
             eq=c.LOCALHOST,
         )
-        u.Tests.that(
+        tests.u.Tests.that(
             getattr(
                 server,
                 c.Tests.FIELD_PORT,
@@ -143,5 +145,5 @@ class TestsFlextLdapLdap3Adapter:
         """Verify adapter host reports unbound before use."""
         # FlextLdapAdapterHost exposes is_connected without eagerly building
         # an adapter; before any use it must observe an unbound state.
-        host = FlextLdapAdapterHost()
-        u.Tests.that(host.is_connected, eq=False)
+        host = adapters.FlextLdapAdapterHost()
+        tests.u.Tests.that(host.is_connected, eq=False)

@@ -17,7 +17,8 @@ from collections.abc import Sequence
 from flext_core import FlextService
 from flext_ldif import FlextLdif
 
-from flext_ldap import FlextLdapSettings, c, m, p, t
+import flext_ldap
+from flext_ldap import m, p, t
 
 
 class FlextLdapService[
@@ -30,12 +31,14 @@ class FlextLdapService[
     """
 
     _ldif: p.Ldif.LdifClient = m.PrivateAttr(default_factory=FlextLdif)
-    _server_type: str = m.PrivateAttr(default_factory=lambda: c.Ldap.DEFAULT_TYPE)
+    _server_type: str = m.PrivateAttr(
+        default_factory=lambda: flext_ldap.c.Ldap.DEFAULT_TYPE
+    )
 
     @classmethod
     def runtime_bootstrap_options(cls) -> p.RuntimeBootstrapOptions:
         """Return runtime bootstrap options for LDAP services."""
-        return m.RuntimeBootstrapOptions(settings_type=FlextLdapSettings)
+        return m.RuntimeBootstrapOptions(settings_type=flext_ldap.FlextLdapSettings)
 
 
 s = FlextLdapService

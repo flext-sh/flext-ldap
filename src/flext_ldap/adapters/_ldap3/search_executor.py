@@ -9,17 +9,16 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import MutableMapping, MutableSequence, Sequence
 from itertools import islice
+from typing import TYPE_CHECKING
 
 from flext_ldif import r
 
-from flext_ldap.adapters._ldap3 import (
-    FlextLdapLdap3ResultConverter,
-    FlextLdapLdap3Wrappers,
-)
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
+import flext_ldap
+from flext_ldap import c, p
+from flext_ldap.adapters import _ldap3
+
+if TYPE_CHECKING:
+    from flext_ldap import t
 
 
 class FlextLdapLdap3SearchExecutor:
@@ -77,7 +76,7 @@ class FlextLdapLdap3SearchExecutor:
 
         """
         try:
-            return r[int].ok(FlextLdapLdap3Wrappers.search(connection, params))
+            return r[int].ok(_ldap3.FlextLdapLdap3Wrappers.search(connection, params))
         except c.EXC_BROAD_IO_TYPE as exc:
             return r[int].fail_op("Search", exc)
 
@@ -94,7 +93,9 @@ class FlextLdapLdap3SearchExecutor:
 
         """
         try:
-            response, result = FlextLdapLdap3Wrappers.response(connection, message_id)
+            response, result = (_ldap3.FlextLdapLdap3Wrappers).response(
+                connection, message_id
+            )
         except c.EXC_BROAD_IO_TYPE as exc:
             return r[Sequence[p.Ldif.Entry]].fail_op("Search", exc)
         return FlextLdapLdap3SearchExecutor._entries(response, result, server_type)
@@ -129,13 +130,15 @@ class FlextLdapLdap3SearchExecutor:
                 f"Unsupported server type: {server_type}",
             )
         _ = server_type_enum
-        ldap3_results = FlextLdapLdap3ResultConverter.convert_ldap3_results(response)
+        ldap3_results = (_ldap3.FlextLdapLdap3ResultConverter).convert_ldap3_results(
+            response
+        )
         entries: MutableSequence[p.Ldif.Entry] = []
         for dn, attrs in ldap3_results:
             str_attrs: MutableMapping[str, MutableSequence[str] | str] = {
                 k: list(v) for k, v in attrs.items()
             }
-            entry_result = m.Ldif.Entry.create(dn=dn, attributes=str_attrs)
+            entry_result = flext_ldap.m.Ldif.Entry.create(dn=dn, attributes=str_attrs)
             if entry_result.failure:
                 return r[Sequence[p.Ldif.Entry]].from_failure(entry_result)
             entries.append(entry_result.value)

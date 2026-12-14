@@ -11,10 +11,9 @@ from typing import cast
 import ldap3
 from flext_ldif import e, r
 
-from flext_ldap._utilities import FlextLdapUtilitiesBase, FlextLdapUtilitiesServer
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
+import flext_ldap
+from flext_ldap import _utilities, m, p
+from flext_ldap._utilities import FlextLdapUtilitiesBase
 
 
 class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
@@ -38,9 +37,9 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             The ``p.Result[p.Ldap.BindAnswer]``.
 
         """
-        server = FlextLdapUtilitiesServer.create_connection_server(
+        server = _utilities.FlextLdapUtilitiesServer.create_connection_server(
             settings,
-            get_info=c.Ldap.Ldap3GetInfo.NO_INFO,
+            get_info=flext_ldap.c.Ldap.Ldap3GetInfo.NO_INFO,
         )
         connection = ldap3.Connection(
             cast(ldap3.Server, server),
@@ -55,13 +54,13 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
             FlextLdapUtilitiesBind._open(connection, settings)
             _ = connection.bind(read_server_info=False)
             answer = FlextLdapUtilitiesBind._parse_answer(connection, user)
-        except c.Ldap.EXC_TIMEOUT as timeout_error:
+        except flext_ldap.c.Ldap.EXC_TIMEOUT as timeout_error:
             return FlextLdapUtilitiesBind._timeout_result(
                 connection,
                 settings,
                 timeout_error,
             )
-        except c.Ldap.EXC_CONNECTION as connection_error:
+        except flext_ldap.c.Ldap.EXC_CONNECTION as connection_error:
             return FlextLdapUtilitiesBind._disconnect_result(
                 connection,
                 settings,
@@ -113,12 +112,12 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         typed_timeout = e.FlextTimeoutError(
             message,
             timeout_seconds=settings.timeout,
-            operation=c.Ldap.OperationName.CONNECT,
+            operation=flext_ldap.c.Ldap.OperationName.CONNECT,
         )
         typed_timeout.__cause__ = timeout_error
         return r[p.Ldap.BindAnswer].fail(
             message,
-            error_code=c.ErrorCode.TIMEOUT_ERROR,
+            error_code=flext_ldap.c.ErrorCode.TIMEOUT_ERROR,
             exception=typed_timeout,
         )
 
@@ -146,7 +145,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         typed_disconnect.__cause__ = connection_error
         return r[p.Ldap.BindAnswer].fail(
             message,
-            error_code=c.ErrorCode.CONNECTION_ERROR,
+            error_code=flext_ldap.c.ErrorCode.CONNECTION_ERROR,
             exception=typed_disconnect,
         )
 
@@ -155,7 +154,7 @@ class FlextLdapUtilitiesBind(FlextLdapUtilitiesBase):
         """Unbind the connection; cleanup errors never replace answer."""
         try:
             _ = connection.unbind()
-        except c.Ldap.EXC_CONNECTION as cleanup_error:
+        except flext_ldap.c.Ldap.EXC_CONNECTION as cleanup_error:
             if failure is not None:
                 failure.add_note(f"unbind failed: {cleanup_error}")
 
