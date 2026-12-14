@@ -6,14 +6,12 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping, MutableSequence, Sequence
+from collections.abc import MutableMapping, MutableSequence, Sequence
 from typing import TYPE_CHECKING
 
 from flext_ldif import r
 
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.typings import t
+import flext_ldap
 
 if TYPE_CHECKING:
     # Annotation-only reverse import: keeps the lazy p resolution cycle-free.
@@ -21,6 +19,11 @@ if TYPE_CHECKING:
     from flext_ldap import p
 
 from flext_ldap._utilities import FlextLdapUtilitiesNormalization
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from flext_ldap import t
 
 
 class FlextLdapUtilitiesConversion(FlextLdapUtilitiesNormalization):
@@ -39,7 +42,7 @@ class FlextLdapUtilitiesConversion(FlextLdapUtilitiesNormalization):
             The resulting ``m.Ldap.ConversionMetadata``.
 
         """
-        return m.Ldap.ConversionMetadata(
+        return flext_ldap.m.Ldap.ConversionMetadata(
             source_attributes=list(dict(original_attrs_dict).keys()),
             source_dn=original_dn,
             removed_attributes=list(removed_attrs),
@@ -61,14 +64,14 @@ class FlextLdapUtilitiesConversion(FlextLdapUtilitiesNormalization):
         dn_raw = raw_entry.get("dn")
         dn_values = cls.ldap3_value_to_strings(dn_raw)
         if not dn_values:
-            return r[m.Ldif.Entry].fail("Search entry missing DN")
+            return r[flext_ldap.m.Ldif.Entry].fail("Search entry missing DN")
         dn_value = dn_values[0]
         attributes: MutableMapping[str, MutableSequence[str] | str] = {
             key: list(cls.ldap3_value_to_strings(value))
             for key, value in raw_entry.items()
             if key != "dn"
         }
-        return m.Ldif.Entry.create(dn=dn_value, attributes=attributes)
+        return flext_ldap.m.Ldif.Entry.create(dn=dn_value, attributes=attributes)
 
     @classmethod
     def track_conversion_differences(
@@ -134,7 +137,7 @@ class FlextLdapUtilitiesConversion(FlextLdapUtilitiesNormalization):
             The resulting ``str``.
 
         """
-        unknown: str = c.Ldap.UNKNOWN_CATEGORY
+        unknown: str = flext_ldap.c.Ldap.UNKNOWN_CATEGORY
         if not attrs:
             return unknown
         oc_list = attrs.get("objectClass", attrs.get("objectclass", []))
@@ -166,7 +169,7 @@ class FlextLdapUtilitiesConversion(FlextLdapUtilitiesNormalization):
             The resulting ``m.Ldif.FlexibleCategories``.
 
         """
-        result = m.Ldif.FlexibleCategories()
+        result = flext_ldap.m.Ldif.FlexibleCategories()
         for entry in entries:
             result.add_entries(cls.resolve_entry_category(entry), [entry])
         return result

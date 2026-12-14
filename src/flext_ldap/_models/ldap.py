@@ -13,9 +13,7 @@ from typing import Annotated, ClassVar, Self
 
 from flext_ldif import m
 
-from flext_ldap.constants import c
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
+from flext_ldap import c, p, t
 
 
 class FlextLdapModelsFlextLdap:
