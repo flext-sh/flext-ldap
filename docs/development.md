@@ -61,8 +61,8 @@
 - Manual formatting
 - Import sorting
   - Type Checking
-- MyPy validation
-- Manual type checking
+- Pyrefly validation
+- Check gate
   - Testing Strategy
     - Test Categories
 - Requires Docker LDAP server
@@ -179,9 +179,8 @@ ai-hub run -- python -c "from flext_ldap.api import ldap; u.Cli.print('✅ Devel
 # Start development session
 make setup      # Ensure environment is ready
 make format     # Auto-format code (ruff + black)
-ai-hub run -- make lint       # Check code style and issues
-make type-check # Validate type annotations
-ai-hub run -- make test       # Run test suite
+ai-hub run -- make lints       # Check code style and issues
+ai-hub run -- make tests       # Run test suite
 
 # Complete validation
 ai-hub run -- make check # Run static quality gates
@@ -204,12 +203,11 @@ ruff check src/ tests/ --select I --fix
 ### Type Checking
 
 ```bash
-# MyPy validation
-make type-check
+# Pyrefly validation (type checker)
+ai-hub run -- make lints
 
-# Manual type checking
-PYTHONPATH=src mypy src/flext_ldap --strict
-PYTHONPATH=src pyright src/flext_ldap --level error
+# Full static gates
+ai-hub run -- make check
 ```
 
 ---
@@ -848,15 +846,14 @@ results = gather(*[api.create_user(user) for user in users_to_create])
     ```bash
     # Follow development workflow
     make format
-    ai-hub run -- make lint
-    make type-check
-    ai-hub run -- make test
+    ai-hub run -- make lints
+    ai-hub run -- make tests
     ```
 
 1. **Validate Quality**
 
     ```bash
-    ai-hub run -- make check # Must pass static gates; run make test separately
+    ai-hub run -- make check # Must pass static gates; run make tests separately
     ```
 
 1. **Submit Pull Request**
