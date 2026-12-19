@@ -199,7 +199,7 @@ extensions.
 - **Test Coverage**: 90%+ coverage with real LDAP operations
 - **Performance**: No degradation from previous implementation
 - **API Compatibility**: 100% backward compatibility
-- **Code Quality**: Zero lint violations, MyPy strict compliance
+- **Code Quality**: Zero lint violations, Pyrefly strict compliance
 - **Extensibility**: New server support in \<2 weeks
 
 **Testing Strategy**
@@ -246,7 +246,7 @@ extensions.
 
 - Test Coverage: 35% (Target: 90% - in progress)
 - Code Quality: ✅ Zero lint violations
-- Type Safety: ✅ MyPy strict compliance
+- Type Safety: ✅ Pyrefly strict compliance
 - API Compatibility: ✅ 100% backward compatibility maintained
 
 ## References

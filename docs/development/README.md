@@ -91,7 +91,7 @@ git checkout -b feature/my-feature
 make check
 
 # 4. Run tests
-make test
+make tests
 
 # 5. Commit and push
 git add .
@@ -109,7 +109,7 @@ git push origin feature/my-feature
 
 ```bash
 make check # Static quality gates
-make test # Test suite
+make tests # Test suite
 ```
 
 **Standards**:
@@ -152,7 +152,7 @@ make ldap-stop   # Stop container
 ```bash
 # Quality gates
 make check # Static quality gates
-make test  # Test suite
+make tests  # Test suite
 
 # Auto-fix
 make format # Format code
@@ -271,7 +271,7 @@ test: add integration tests for OID
 
 - [ ] Code follows FLEXT patterns
 - [ ] All quality gates pass (`make check`)
-- [ ] Tests pass (`make test`)
+- [ ] Tests pass (`make tests`)
 - [ ] Test coverage maintained (75%+)
 - [ ] Documentation updated
 - [ ] CHANGELOG updated (if applicable)
