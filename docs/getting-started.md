@@ -582,7 +582,7 @@ make ldap-test-server-stop
 
 ```bash
 # Run all tests
-ai-hub run -- make test
+ai-hub run -- make tests
 
 # Run specific test categories
 pytest tests/unit/           # Unit tests
@@ -598,9 +598,8 @@ pytest --cov=src/flext_ldap
 ```bash
 # Daily development cycle
 make format     # Auto-format code
-ai-hub run -- make lint       # Check code style
-make type-check # Verify type annotations
-ai-hub run -- make test       # Run tests
+ai-hub run -- make lints       # Check code style
+ai-hub run -- make tests       # Run tests
 ai-hub run -- make check   # Complete quality pipeline
 ```
 
