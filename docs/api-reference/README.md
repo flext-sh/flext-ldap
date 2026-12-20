@@ -27,8 +27,8 @@ This section is generated from public exports and real docstrings.
 
 ## Surface Summary
 
-- Primary facades: `FlextLdap`, `FlextLdapConfig`, `FlextLdapConstants`,
-  `FlextLdapModels`, `FlextLdapModelsConfigNamespace`, `FlextLdapProtocols` (+5 more)
+- Primary facades: `FlextLdapVersion`, `FlextLdapConfig`, `FlextLdapSettings`,
+  `FlextLdap`, `FlextLdapService`, `FlextLdapModelsConfigNamespace` (+5 more)
 - Generated module pages: `9`
 
 Back to [project docs](../index.md).

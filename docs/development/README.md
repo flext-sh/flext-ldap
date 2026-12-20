@@ -172,26 +172,14 @@ make clean-all # Deep clean including venvs
 ### Railway-Oriented Programming
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-from flext_core import p, r
+from flext_ldap import p, r
 
 
-def my_operation(data: dict) -> p.Result[ProcessedData]:
+def my_operation(data: dict[str, str]) -> p.Result[dict[str, str]]:
     """Always return r[T]."""
     if not data:
-        return r[ProcessedData].fail("Data required")
-
-    return validate(data).flat_map(transform).map(enrich)
+        return r.fail("Data required")
+    return r.ok(data).map(lambda payload: payload | {"processed": "true"})
 ```
 
 ### Use x
@@ -214,7 +202,7 @@ from flext_core import s
 class MyService(s[None]):
     """Inherit from s to get mixins."""
 
-    def operation(self):
+    def operation(self) -> None:
         # Use inherited properties
         self.logger.info("message")  # From x
         timeout = self.settings.timeout  # From x
@@ -224,18 +212,9 @@ class MyService(s[None]):
 ### Pydantic v2 Models
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 from pydantic import PositiveInt
+
+from flext_ldap import m
 
 
 class Config(m.BaseModel):

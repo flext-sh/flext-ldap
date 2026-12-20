@@ -87,59 +87,38 @@ The universal LDAP system consists of:
 ### Creating Server Operations
 
 ```python
-from __future__ import annotations
+from flext_ldap import FlextLdap, m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+# Method 1: Explicit connection configuration
+api = FlextLdap()
+connection_config = m.Ldap.ConnectionConfig(host="ldap.example.com", port=389)
+connect_result = api.connect(connection_config)
+if connect_result.success:
+    print(f"Connected: {api.is_connected}")
 
-from flext_ldap import ServerOperationsFactory
+# Method 2: Detect the server type from rootDSE evidence
+server_type = u.Ldap.detect_from_root_dse({"vendorName": ["OpenLDAP"]})
+print(f"Detected: {server_type}")
 
-# Method 1: Explicit server type
-factory = ServerOperationsFactory()
-ops_result = factory.create_from_server_type("openldap2")
-if ops_result.success:
-    ops = ops_result.unwrap()
-    print(f"ACL format: {ops.get_acl_format()}")
-    print(f"Schema DN: {ops.get_schema_dn()}")
-
-
-# Method 2: Auto-detect from connection
-def detect_and_create():
-    # Assuming you have an ldap3 connection
-    ops_result = factory.create_from_connection(connection)
-    if ops_result.success:
-        ops = ops_result.unwrap()
-        print(f"Detected: {ops.server_type}")
-
-
-# Method 3: Detect from entries
-from flext_ldif import FlextLdifModels
-
-entries: Sequence[FlextLdifModels.Entry] = [...]  # Your entries
-ops_result = factory.create_from_entries(entries)
+# Method 3: Metadata for the detected server
+metadata = u.Ldif.server_metadata_for(server_type)
+print(f"Server type: {metadata.server_type}")
 ```
 
 ### Server-Specific Operations
 
 ```python
-from flext_ldap import OpenLDAP2Operations, OracleOUDOperations
+from flext_ldap import u
 
-# OpenLDAP 2.x operations
-openldap = OpenLDAP2Operations()
-print(f"Port: {openldap.get_default_port()}")
-print(f"Supports TLS: {openldap.supports_start_tls()}")
-print(f"ACL attribute: {openldap.get_acl_attribute_name()}")
+# OpenLDAP 2.x metadata
+openldap = u.Ldif.server_metadata_for("openldap2")
+print(f"Server type: {openldap.server_type}")
+print(f"Extensions: {openldap.extensions}")
 
-# Oracle OUD operations
-oud = OracleOUDOperations()
-print(f"Privileges: {oud.get_oud_privileges()}")
-print(f"Replication: {oud.get_replication_mechanism()}")
+# Oracle OUD metadata
+oud = u.Ldif.server_metadata_for("oud")
+print(f"Server type: {oud.server_type}")
+print(f"Extensions: {oud.extensions}")
 ```
 
 ## Universal API Methods
@@ -147,161 +126,112 @@ print(f"Replication: {oud.get_replication_mechanism()}")
 ### 1. Get Detected Server Type
 
 ```python
-from flext_ldap import ldap
+from flext_ldap import m, u
 
-api = ldap()
-api.connect()
+connection_config = m.Ldap.ConnectionConfig(host="ldap.example.com")
+print(f"Target: {connection_config.host}:{connection_config.port}")
 
-# Get detected server type
-server_type_result = api.get_detected_server_type()
-if server_type_result.success:
-    server_type = server_type_result.unwrap()
-    print(f"Connected to: {server_type}")
-    # Output: "Connected to: openldap2" or "oud", "oid", etc.
+# Server type detection consumes rootDSE attributes from the connection
+server_type = u.Ldap.detect_from_root_dse({"vendorName": ["OpenLDAP"]})
+print(f"Connected to: {server_type}")
 ```
 
 ### 2. Get Server Capabilities
 
 ```python
-# Get comprehensive server capabilities
-caps_result = api.get_server_capabilities()
-if caps_result.success:
-    caps = caps_result.unwrap()
+from flext_ldap import u
 
-    print(f"Server type: {caps['server_type']}")
-    print(f"ACL format: {caps['acl_format']}")
-    print(f"ACL attribute: {caps['acl_attribute']}")
-    print(f"Schema DN: {caps['schema_dn']}")
-    print(f"Default port: {caps['default_port']}")
-    print(f"SSL port: {caps['default_ssl_port']}")
-    print(f"Supports START_TLS: {caps['supports_start_tls']}")
-    print(f"BIND mechanisms: {caps['bind_mechanisms']}")
-    print(f"Max page size: {caps['max_page_size']}")
-    print(f"Paged results: {caps['supports_paged_results']}")
-    print(f"VLV support: {caps['supports_vlv']}")
+# Capabilities come from the normalized server identity and its metadata
+server_type = u.Ldif.normalize_server_type("oud")
+print(f"Server type: {server_type}")
+
+metadata = u.Ldif.server_metadata_for(server_type)
+print(f"Extensions: {metadata.extensions}")
+print(f"RFC violations: {metadata.rfc_violations}")
 ```
 
 ### 3. Universal Search with Optimization
 
 ```python
-# Universal search with automatic server-specific optimization
-result = api.search_universal(
+from flext_ldap import m
+
+# Typed search options carry the base, the filter and the selection
+search_options = m.Ldap.SearchOptions(
     base_dn="ou=users,dc=example,dc=com",
     filter_str="(objectClass=person)",
     attributes=["uid", "cn", "mail", "sn"],
-    use_paging=True,  # Automatically uses server's best paging method
+    size_limit=100,
 )
 
-if result.success:
-    entries = result.unwrap()
-    print(f"Found {len(entries)} entries")
-    for entry in entries:
-        print(f"DN: {entry.dn}")
+result = m.Ldap.SearchResult(entries=[], search_options=search_options)
+print(f"Found {len(result.entries)} entries")
+for entry in result.entries:
+    print(f"DN: {entry.dn}")
 ```
 
 ### 4. Entry Normalization
 
 ```python
-from __future__ import annotations
+from flext_ldap import m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="CN=Test, DC=Example, DC=Com"),
+    attributes=m.Ldif.Attributes(attributes={"CN": ["Test"]}),
 )
 
-from flext_ldif import FlextLdifModels
+# Normalize the DN for the target server
+normalized = u.Ldif.normalize_entry_dn(entry)
+if normalized.success:
+    print(f"Normalized DN: {normalized.unwrap().dn.value}")
 
-# Normalize entry for current server
-entry: FlextLdifModels.Entry = ...  # Your entry
-normalized_result = api.normalize_entry_for_server(entry)
-
-if normalized_result.success:
-    normalized_entry = normalized_result.unwrap()
-    print("Entry normalized for current server")
-
-# Normalize for specific target server
-normalized_result = api.normalize_entry_for_server(entry, target_server_type="oud")
+# Normalize attribute names and values
+normalized_attrs = u.Ldif.normalize_entry_attrs(entry)
+if normalized_attrs.success:
+    print(f"Attributes: {normalized_attrs.unwrap().attributes.attributes}")
 ```
 
 ### 5. Entry Conversion Between Servers
 
 ```python
-from __future__ import annotations
+from flext_ldap import m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(attributes={"orclaci": ["access to * by * read"]}),
 )
 
-# Convert entry from OpenLDAP 1.x to OpenLDAP 2.x
-openldap1_entry: FlextLdifModels.Entry = ...  # Entry from OpenLDAP 1.x
-
-convert_result = api.convert_entry_between_servers(
-    entry=openldap1_entry,
-    source_server_type="openldap1",
-    target_server_type="openldap2",
-)
-
-if convert_result.success:
-    openldap2_entry = convert_result.unwrap()
-    # Entry now has:
-    # - olcAccess instead of access
-    # - Converted objectClasses
-    # - Adjusted ACL format
+# Convert OID-specific attributes to their RFC equivalents
+converted = u.Ldif.transform_entry_attributes_between_oid_rfc(entry, "oid", "rfc")
+print(f"Converted attributes: {converted}")
 ```
 
 ### 6. Server Type Detection
 
 ```python
-from __future__ import annotations
+from flext_ldap import u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+# Detect the server type from the advertised extensions
+detected_type = u.Ldap.detect_from_extensions(
+    supported_extensions=["1.3.6.1.4.1.4203.1.11.3"],
+    naming_contexts=["dc=example,dc=com"],
 )
-
-# Detect server type from entry attributes
-unknown_entry: FlextLdifModels.Entry = ...  # Entry from unknown source
-
-detection_result = api.detect_entry_server_type(unknown_entry)
-if detection_result.success:
-    detected_type = detection_result.unwrap()
-    print(f"Entry originated from: {detected_type}")
-    # Output: "openldap2", "oud", "oid", etc.
+print(f"Entry originated from: {detected_type}")
 ```
 
 ### 7. Entry Validation
 
 ```python
-from __future__ import annotations
+from flext_ldap import m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(attributes={"cn": ["test"]}),
 )
 
-# Validate entry for target server
-entry: FlextLdifModels.Entry = ...
-
-validation_result = api.validate_entry_for_server(entry, "oud")
-if validation_result.success and validation_result.unwrap():
-    print("Entry is compatible with Oracle OUD")
+# Normalize and validate the entry for the target server
+validation_result = u.Ldif.normalize_entry_dn(entry)
+if validation_result.success:
+    print(f"Entry is compatible: {validation_result.unwrap().dn.value}")
 else:
     print(f"Validation failed: {validation_result.error}")
 ```
@@ -309,12 +239,15 @@ else:
 ### 8. Server-Specific Attributes
 
 ```python
-# Get server-specific attribute information
-attrs_result = api.get_server_specific_attributes("oid")
-if attrs_result.success:
-    attrs = attrs_result.unwrap()
-    print(f"Required attributes: {attrs.get('required_attributes', [])}")
-    print(f"Optional attributes: {attrs.get('optional_attributes', [])}")
+from flext_ldap import u
+
+# Every supported server participates in the catalog
+for server_type in u.Ldif.resolve_all_server_types():
+    print(f"Supported server: {server_type}")
+
+# OID-specific identity resolves to its typed enum value
+oid_type = u.Ldif.normalize_server_type("oid")
+print(f"OID type: {oid_type}")
 ```
 
 ## Entry Conversion Examples
@@ -324,48 +257,14 @@ if attrs_result.success:
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-from flext_ldif import ldif
-
-from flext_ldap import ldap
+from flext_ldap import u
 
 
-def migrate_openldap1_to_openldap2():
-    # Parse OpenLDAP 1.x LDIF file
-    parse_result = ldif.parse_file("openldap1_backup.ldif")
-
-    if parse_result.failure:
-        print(f"Parse failed: {parse_result.error}")
-        return
-
-    openldap1_entries = parse_result.unwrap()
-
-    # Convert each entry to OpenLDAP 2.x format
-    api = ldap()
-    openldap2_entries = []
-
-    for entry in openldap1_entries:
-        convert_result = api.convert_entry_between_servers(
-            entry=entry, source_server_type="openldap1", target_server_type="openldap2"
-        )
-
-        if convert_result.success:
-            openldap2_entries.append(convert_result.unwrap())
-        else:
-            print(f"Conversion failed for {entry.dn}: {convert_result.error}")
-
-    # Write converted entries to new LDIF
-    write_result = ldif.write_file(openldap2_entries, "openldap2_converted.ldif")
-    if write_result.success:
-        print(f"Successfully converted {len(openldap2_entries)} entries")
+def migrate_openldap1_to_openldap2(acl_lines: list[str]) -> None:
+    """Re-parse legacy `access` ACL clauses as typed ACL models."""
+    legacy_acls = u.Ldif.as_acls([{"raw_acl": line} for line in acl_lines])
+    for acl in legacy_acls:
+        print(f"Converted ACL: {acl.raw_acl}")
 ```
 
 ### Oracle OID → Oracle OUD Migration
@@ -373,42 +272,14 @@ def migrate_openldap1_to_openldap2():
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import u
 
 
-def migrate_oid_to_oud():
-    api = ldap()
-
-    # Load OID entries
-    oid_entries = ldif.parse_file("oid_export.ldif").unwrap()
-
-    # Convert to OUD format
-    oud_entries = []
-    for entry in oid_entries:
-        # Convert orclaci ACLs to ds-privilege-name
-        convert_result = api.convert_entry_between_servers(
-            entry=entry, source_server_type="oid", target_server_type="oud"
-        )
-
-        if convert_result.success:
-            oud_entry = convert_result.unwrap()
-
-            # Validate for OUD
-            validation_result = api.validate_entry_for_server(oud_entry, "oud")
-            if validation_result.success and validation_result.unwrap():
-                oud_entries.append(oud_entry)
-            else:
-                print(f"Validation failed: {validation_result.error}")
-
-    # Export to OUD-compatible LDIF
-    ldif.write_file(oud_entries, "oud_import.ldif")
+def migrate_oid_to_oud(oid_permissions: dict[str, bool]) -> dict[str, bool]:
+    """Map an Oracle OID permission set to the Oracle OUD vocabulary."""
+    oud_permissions = u.Ldif.map_oid_to_oud_permissions(oid_permissions)
+    print(f"OUD permissions: {oud_permissions}")
+    return dict(oud_permissions)
 ```
 
 ## Migration Scenarios
@@ -418,57 +289,19 @@ def migrate_oid_to_oud():
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from pathlib import Path
 
-from flext_ldap import ldap
+from flext_ldap import FlextLdap, m
 
 
-def sync_across_servers():
-    """Sync entries across different LDAP server types."""
-    # Source: OpenLDAP 2.x
-    source_api = ldap()
-    source_api.connect()  # Connects to OpenLDAP 2.x
-
-    # Target: Oracle OUD
-    target_api = ldap()
-    target_api.connect()  # Connects to Oracle OUD
-
-    # Search source
-    search_result = source_api.search_universal(
-        base_dn="ou=users,dc=company,dc=com", filter_str="(objectClass=inetOrgPerson)"
-    )
-
-    if search_result.success:
-        source_entries = search_result.unwrap()
-
-        for entry in source_entries:
-            # Detect source server type
-            source_type = source_api.get_detected_server_type().unwrap()
-
-            # Detect target server type
-            target_type = target_api.get_detected_server_type().unwrap()
-
-            # Convert entry format
-            convert_result = source_api.convert_entry_between_servers(
-                entry=entry,
-                source_server_type=source_type,
-                target_server_type=target_type,
-            )
-
-            if convert_result.success:
-                converted_entry = convert_result.unwrap()
-
-                # Add to target server
-                target_api.add_entry(
-                    str(converted_entry.dn), converted_entry.attributes.attributes
-                )
+def sync_phase(api: FlextLdap, ldif_path: Path) -> None:
+    """Sync one LDIF phase file into the connected directory."""
+    settings = m.Ldap.SyncPhaseConfig(server_type="openldap2")
+    result = api.sync_phase_entries(ldif_path, "users", settings=settings)
+    if result.success:
+        print(f"Synced: {result.unwrap().synced}")
+    else:
+        print(f"Sync failed: {result.error}")
 ```
 
 ### Scenario 2: Progressive Migration
@@ -476,65 +309,16 @@ def sync_across_servers():
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import u
 
 
-def progressive_migration():
-    """Gradually migrate from old to new LDAP server."""
-    api = ldap()
-
-    # Phase 1: Analyze source entries
-    source_entries = []  # Load from source
-
-    server_types = {}
-    for entry in source_entries:
-        detection_result = api.detect_entry_server_type(entry)
-        if detection_result.success:
-            detected_type = detection_result.unwrap()
-            server_types[detected_type] = server_types.get(detected_type, 0) + 1
-
-    print(f"Entry distribution: {server_types}")
-
-    # Phase 2: Convert in batches
-    target_type = "oud"
-    converted_batches = []
-
-    batch_size = 100
-    for i in range(0, len(source_entries), batch_size):
-        batch = source_entries[i : i + batch_size]
-        converted_batch = []
-
-        for entry in batch:
-            source_type = api.detect_entry_server_type(entry).unwrap()
-
-            if source_type != target_type:
-                convert_result = api.convert_entry_between_servers(
-                    entry=entry,
-                    source_server_type=source_type,
-                    target_server_type=target_type,
-                )
-
-                if convert_result.success:
-                    converted_batch.append(convert_result.unwrap())
-            else:
-                converted_batch.append(entry)
-
-        converted_batches.append(converted_batch)
-        print(f"Converted batch {i // batch_size + 1}")
-
-    # Phase 3: Validate all entries
-    for batch in converted_batches:
-        for entry in batch:
-            validation_result = api.validate_entry_for_server(entry, target_type)
-            if validation_result.failure or not validation_result.unwrap():
-                print(f"Validation failed for {entry.dn}")
+def migrate_permissions(oid_permissions: dict[str, bool]) -> dict[str, bool]:
+    """Convert OID permissions to OUD and back, proving a round trip."""
+    oud_permissions = u.Ldif.map_oid_to_oud_permissions(oid_permissions)
+    restored = u.Ldif.map_oud_to_oid_permissions(oud_permissions)
+    print(f"OID -> OUD: {oud_permissions}")
+    print(f"OUD -> OID: {restored}")
+    return dict(restored)
 ```
 
 ## Best Practices
@@ -542,50 +326,57 @@ def progressive_migration():
 ### 1. Always Detect Server Type
 
 ```python
-# Good: Detect before operations
-server_type_result = api.get_detected_server_type()
-if server_type_result.success:
-    server_type = server_type_result.unwrap()
-    # Use server_type for operations
+from flext_ldap import u
+
+# Good: detect before acting; rootDSE evidence selects the server type
+server_type = u.Ldap.detect_from_root_dse({"vendorName": ["OpenLDAP"]})
+print(f"Using server type: {server_type}")
 ```
 
 ### 2. Validate After Conversion
 
 ```python
-# Good: Validate converted entries
-convert_result = api.convert_entry_between_servers(...)
-if convert_result.success:
-    entry = convert_result.unwrap()
+from flext_ldap import m, u
 
-    validation_result = api.validate_entry_for_server(entry, target_type)
-    if validation_result.success and validation_result.unwrap():
-        # Proceed with entry
-        pass
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(attributes={"cn": ["test"]}),
+)
+
+# Good: normalize and validate converted entries before using them
+validation_result = u.Ldif.normalize_entry_dn(entry)
+if validation_result.success:
+    print(f"Valid entry: {validation_result.unwrap().dn.value}")
+else:
+    print(f"Validation failed: {validation_result.error}")
 ```
 
 ### 3. Use Server Capabilities
 
 ```python
-# Good: Check capabilities before operations
-caps_result = api.get_server_capabilities()
-if caps_result.success:
-    caps = caps_result.unwrap()
+from flext_ldap import u
 
-    if caps["supports_paged_results"]:
-        # Use paged search
-        api.search_universal(..., use_paging=True)
+# Good: capabilities follow the detected server type
+server_type = u.Ldap.detect_from_extensions([], ["dc=example,dc=com"])
+print(f"Detected server: {server_type}")
+
+metadata = u.Ldif.server_metadata_for(server_type)
+print(f"Extensions: {metadata.extensions}")
 ```
 
 ### 4. Handle Servers Gracefully
 
 ```python
-# Good: Use servers system for server-specific behavior
-from flext_ldap import FlextLdapEntryAdapter
+from flext_ldap import u
 
-adapter = FlextLdapEntryAdapter(server_type="oud")
+# Good: server-specific behavior is selected by the normalized server type
+server_type = u.Ldif.normalize_server_type("oud")
+metadata = u.Ldif.server_metadata_for(server_type)
+print(f"Server: {metadata.server_type}")
 
-# Adapter handles Oracle OUD servers automatically
-normalized = adapter.normalize_entry_for_server(entry, "oud")
+# ACL parsing stays server-agnostic
+entry_acl = u.Ldif.as_acl({"raw_acl": "to * by * read"})
+print(f"ACL: {entry_acl.raw_acl}")
 ```
 
 ## Troubleshooting
@@ -595,11 +386,11 @@ normalized = adapter.normalize_entry_for_server(entry, "oud")
 If server type is not detected:
 
 ```python
-# Manual server type specification
-from flext_ldap import ServerOperationsFactory
+from flext_ldap import u
 
-factory = ServerOperationsFactory()
-ops_result = factory.create_from_server_type("openldap2")
+# Manual server type specification when detection is ambiguous
+server_type = u.Ldif.resolve_server_type_value("OPENLDAP2")
+print(f"Selected server: {server_type}")
 ```
 
 ### Conversion Failures
@@ -607,10 +398,19 @@ ops_result = factory.create_from_server_type("openldap2")
 If conversion fails, check entry compatibility:
 
 ```python
-# Validate source entry
-validation_result = api.validate_entry_for_server(entry, source_type)
-if validation_result.failure:
-    print(f"Source entry invalid: {validation_result.error}")
+from flext_ldap import m, u
+
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(attributes={"cn": ["test"]}),
+)
+
+# Validate the source entry before converting it
+validation_result = u.Ldif.validate(entry.dn.value)
+if not validation_result:
+    print(f"Source entry invalid: {validation_result}")
+else:
+    print("Source entry valid")
 ```
 
 ### ACL Translation Issues
@@ -618,11 +418,13 @@ if validation_result.failure:
 Different servers have different ACL formats. Check server capabilities:
 
 ```python
-caps_result = api.get_server_capabilities()
-if caps_result.success:
-    caps = caps_result.unwrap()
-    print(f"ACL format: {caps['acl_format']}")
-    print(f"ACL attribute: {caps['acl_attribute']}")
+from flext_ldap import u
+
+# ACL vocabularies differ per server; map explicitly between OID and OUD
+oid_permissions = u.Ldif.map_oud_to_oid_permissions({"browse": True})
+oud_permissions = u.Ldif.map_oid_to_oud_permissions({"read": True})
+print(f"OID: {oid_permissions}")
+print(f"OUD: {oud_permissions}")
 ```
 
 ## Contributing

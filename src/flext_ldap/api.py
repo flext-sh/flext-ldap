@@ -11,8 +11,6 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from flext_ldap.services import FlextLdapApiRuntime, FlextLdapConnection, FlextLdapSync
 
 
@@ -20,8 +18,8 @@ class FlextLdap(FlextLdapConnection, FlextLdapSync, FlextLdapApiRuntime):
     """Public LDAP facade composed through cooperative MRO."""
 
 
-if TYPE_CHECKING:
-    ldap: FlextLdap
+ldap: FlextLdap
+"""The process-wide ldap facade singleton; resolved on first read."""
 
 
 def __getattr__(name: str) -> FlextLdap:
