@@ -92,102 +92,42 @@ FLEXT-LDAP builds on established FLEXT foundation patterns:
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-# FLEXT-Core integration
-from flext_cli import u
-
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m, p, u
 
 
 class UserService:
     """Service using FLEXT patterns with LDAP operations."""
 
     def __init__(self) -> None:
+        """Initialize the service with a logger."""
         self.logger = u.fetch_logger(__name__)
-        self._ldap_api = ldap
-        self._container = FlextContainer()
 
-    def process_user_authentication(
+    def authenticate_user(
         self, username: str, password: str
-    ) -> p.Result[p.Dict]:
-        """Process authentication using FLEXT + LDAP patterns."""
-        self.logger.info("Processing user authentication", extra={"username": username})
-
-        auth_result = self._ldap_api.authenticate_user(username, password)
-        if auth_result.failure:
+    ) -> p.Result[p.Ldap.BindAnswer]:
+        """Authenticate a user against the LDAP directory."""
+        connection_config = m.Ldap.ConnectionConfig(
+            bind_dn=username,
+            bind_password=password,
+        )
+        result = ldap.bind_account(connection_config)
+        if result.failure:
             self.logger.error(
-                "Authentication failed", extra={"error": auth_result.error}
+                "Authentication failed", extra={"error": result.error}
             )
-            return r[p.Dict].fail(f"Authentication failed: {auth_result.error}")
-
-        user = auth_result.unwrap()
-        self.logger.info("User authenticated successfully", extra={"uid": user.uid})
-
-        return r[p.Dict].ok({
-            "uid": user.uid,
-            "cn": user.cn,
-            "email": user.mail,
-            "groups": user.member_of,
-        })
+        return result
 ```
 
 ### Configuration Management
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import FlextLdapSettings
 
 # Environment-based configuration following FLEXT patterns
-from Flext_ldap import FlextLdapSettings
-from pydantic import BaseSettings
+settings = FlextLdapSettings()
+ldap_config = settings.Ldap
 
-
-class AppSettings(BaseSettings):
-    """Application settings with LDAP configuration."""
-
-    # LDAP connection settings
-    ldap_host: str = "ldap.example.com"
-    ldap_port: int = 636
-    ldap_use_ssl: bool = True
-    ldap_bind_dn: str = "cn=service,dc=example,dc=com"
-    ldap_bind_password: str = ""
-    ldap_base_dn: str = "dc=example,dc=com"
-
-    # Application settings
-    app_name: str = "flext-app"
-    debug: bool = False
-
-    def get_ldap_config(self) -> FlextLdapSettings:
-        """Create LDAP configuration from app settings."""
-        return FlextLdapSettings(
-            host=self.ldap_host,
-            port=self.ldap_port,
-            use_ssl=self.ldap_use_ssl,
-            bind_dn=self.ldap_bind_dn,
-            bind_password=self.ldap_bind_password,
-            base_dn=self.ldap_base_dn,
-        )
-
-
-# Usage in FLEXT applications
-settings = AppSettings()
-ldap_config = settings.get_ldap_config()
+print(ldap_config.host, ldap_config.port, ldap_config.use_ssl)
 ```
 
 ---
@@ -199,109 +139,64 @@ ldap_config = settings.get_ldap_config()
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import c, ldap, m, t
 
 app = FastAPI(title="FLEXT LDAP API")
 security = HTTPBearer()
 
 
-def authenticate_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Dependency for LDAP-based token authentication."""
-    # Token validation logic here
+def authenticate_token(
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+) -> str:
+    """Return the bearer token presented by the client."""
     return credentials.credentials
 
 
 @app.post("/auth/login")
 def login(username: str, password: str) -> t.JsonMapping:
     """User login endpoint with LDAP authentication."""
-    ldap_api = ldap
+    result = ldap.bind_account(
+        m.Ldap.ConnectionConfig(bind_dn=username, bind_password=password)
+    )
+    if result.failure:
+        raise HTTPException(status_code=401, detail=result.error)
 
-    auth_result = ldap_api.authenticate_user(username, password)
-    if auth_result.failure:
-        raise HTTPException(status_code=401, detail=auth_result.error)
-
-    user = auth_result.unwrap()
+    answer = result.unwrap()
     return {
-        c.ContextKey.USER_ID: user.uid,
-        "display_name": user.cn,
-        "email": user.mail,
-        "groups": user.member_of,
+        c.ContextKey.USER_ID: username,
+        "bind_answer": str(answer),
     }
 
 
 @app.get("/users/search")
 def search_users(
+    token: Annotated[str, Depends(authenticate_token)],
     filter_str: str = "(objectClass=person)",
     limit: int = 100,
-    token: str = Depends(authenticate_token),
 ) -> t.JsonMapping:
     """Search users endpoint with LDAP integration."""
-    ldap_api = ldap
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
 
-    search_request = FlextLdapEntities.SearchRequest(
+    options = m.Ldap.SearchOptions(
         base_dn="ou=users,dc=example,dc=com",
         filter_str=filter_str,
-        scope="subtree",
-        attributes=["uid", "cn", "mail", "memberOf"],
+        attributes=["uid", "cn", "mail"],
         size_limit=limit,
     )
-
-    result = ldap_api.search_entries(search_request)
+    result = ldap.search(options)
     if result.failure:
         raise HTTPException(status_code=500, detail=result.error)
 
-    entries = result.unwrap()
+    entries = result.unwrap().entries
     return {
-        "users": [
-            {
-                "uid": entry.uid,
-                "name": entry.cn,
-                "email": entry.mail,
-                "groups": entry.member_of or [],
-            }
-            for entry in entries
-        ],
+        "users": [str(entry.dn) for entry in entries],
         c.Aggregation.COUNT: len(entries),
-    }
-
-
-@app.post("/users/create")
-def create_user(
-    user_data: dict, token: str = Depends(authenticate_token)
-) -> t.JsonMapping:
-    """Create user endpoint with LDAP integration."""
-    ldap_api = ldap
-
-    create_request = FlextLdapEntities.CreateUserRequest(
-        dn=f"cn={user_data['uid']},ou=users,dc=example,dc=com",
-        uid=user_data["uid"],
-        cn=user_data["cn"],
-        sn=user_data["sn"],
-        mail=user_data.get("mail"),
-        object_classes=["person", "organizationalPerson", "inetOrgPerson"],
-    )
-
-    result = ldap_api.create_user(create_request)
-    if result.failure:
-        raise HTTPException(status_code=400, detail=result.error)
-
-    user = result.unwrap()
-    return {
-        "message": "User created successfully",
-        c.ContextScope.USER: {"uid": user.uid, "dn": user.dn, "name": user.cn},
     }
 ```
 
@@ -314,76 +209,44 @@ def create_user(
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 from django.contrib.auth.backends import BaseBackend
 from django.contrib.auth.models import User
+from django.http import HttpRequest
 
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 
 class FlextLdapBackend(BaseBackend):
     """Django authentication backend using FLEXT-LDAP."""
 
-    def authenticate(self, request, username=None, password=None, **kwargs):
-        """Authenticate user against LDAP directory."""
+    def authenticate(
+        self,
+        request: HttpRequest | None,
+        username: str | None = None,
+        password: str | None = None,
+        **kwargs: object,
+    ) -> User | None:
+        """Authenticate a user against the LDAP directory."""
+        _ = request, kwargs
         if not username or not password:
             return None
 
-        # Run LDAP authentication
-        try:
-            ldap_api = ldap
-            auth_result = run(ldap_api.authenticate_user(username, password))
-
-            if auth_result.failure:
-                return None
-
-            ldap_user = auth_result.unwrap()
-
-            # Get or create Django user
-            user, created = User.objects.get_or_create(
-                username=ldap_user.uid,
-                defaults={
-                    "first_name": ldap_user.given_name or "",
-                    "last_name": ldap_user.sn or "",
-                    "email": ldap_user.mail or "",
-                    "is_staff": self._is_staff_user(ldap_user),
-                    "is_active": True,
-                },
-            )
-
-            if not created:
-                # Update existing user info
-                user.first_name = ldap_user.given_name or user.first_name
-                user.last_name = ldap_user.sn or user.last_name
-                user.email = ldap_user.mail or user.email
-                user.is_staff = self._is_staff_user(ldap_user)
-                user.save()
-
-            return user
-
-        except Exception:
-            # Log error appropriately
+        connection_config = m.Ldap.ConnectionConfig(
+            bind_dn=username,
+            bind_password=password,
+        )
+        if ldap.bind_account(connection_config).failure:
             return None
 
-    def get_user(self, user_id):
-        """Get user by ID."""
-        try:
-            return User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return None
+        user, _created = User.objects.get_or_create(
+            username=username,
+            defaults={"is_active": True},
+        )
+        return user
 
-    def _is_staff_user(self, ldap_user) -> bool:
-        """Check if LDAP user should have staff privileges."""
-        staff_groups = ["cn=admins,ou=groups,dc=example,dc=com"]
-        return any(group in ldap_user.member_of for group in staff_groups)
+    def get_user(self, user_id: int) -> User | None:
+        """Get a user by its primary key."""
+        return User.objects.filter(pk=user_id).first()
 
 
 # settings.py
@@ -398,109 +261,42 @@ AUTHENTICATION_BACKENDS = [
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from django.core.management.base import BaseCommand, CommandParser
 
-from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
-
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 
 class Command(BaseCommand):
-    """Sync users from LDAP to Django database."""
+    """Sync users from LDAP to the Django database."""
 
     help = "Synchronize users from LDAP directory"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
+        """Register the command options."""
         _ = parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Show what would be synced without making changes",
         )
 
-    def handle(self, *args, **options):
-        """Handle the sync command."""
-        run(self._sync_users(options["dry_run"]))
-
-    def _sync_users(self, dry_run: bool):
-        """Perform user synchronization."""
-        ldap_api = ldap
-
-        # Search for all users
-        search_request = FlextLdapEntities.SearchRequest(
-            base_dn="ou=users,dc=example,dc=com",
-            filter_str="(objectClass=person)",
-            scope="subtree",
-            attributes=["uid", "cn", "sn", "givenName", "mail", "memberOf"],
+    def handle(self, *args: object, **options: object) -> None:
+        """Run the synchronization."""
+        _ = args
+        dry_run = bool(options["dry_run"])
+        result = ldap.search(
+            m.Ldap.SearchOptions(
+                base_dn="ou=users,dc=example,dc=com",
+                filter_str="(objectClass=person)",
+                attributes=["uid", "cn", "mail"],
+            )
         )
-
-        result = ldap_api.search_entries(search_request)
         if result.failure:
-            self.stdout.write(self.style.ERROR(f"LDAP search failed: {result.error}"))
+            self.stderr.write(f"LDAP search failed: {result.error}")
             return
 
-        ldap_users = result.unwrap()
-        synced_count = 0
-        created_count = 0
-
-        for ldap_user in ldap_users:
-            try:
-                user, created = User.objects.get_or_create(
-                    username=ldap_user.uid,
-                    defaults={
-                        "first_name": ldap_user.given_name or "",
-                        "last_name": ldap_user.sn or "",
-                        "email": ldap_user.mail or "",
-                        "is_active": True,
-                    },
-                )
-
-                if not dry_run:
-                    if created:
-                        created_count += 1
-                        self.stdout.write(f"Created user: {user.username}")
-                    else:
-                        # Update existing user
-                        updated = False
-                        if user.first_name != (ldap_user.given_name or ""):
-                            user.first_name = ldap_user.given_name or ""
-                            updated = True
-                        if user.last_name != (ldap_user.sn or ""):
-                            user.last_name = ldap_user.sn or ""
-                            updated = True
-                        if user.email != (ldap_user.mail or ""):
-                            user.email = ldap_user.mail or ""
-                            updated = True
-
-                        if updated:
-                            user.save()
-                            self.stdout.write(f"Updated user: {user.username}")
-
-                synced_count += 1
-
-            except Exception as e:
-                self.stdout.write(
-                    self.style.ERROR(f"Error syncing user {ldap_user.uid}: {e}")
-                )
-
-        if dry_run:
-            self.stdout.write(
-                self.style.SUCCESS(f"Dry run: Would sync {synced_count} users")
-            )
-        else:
-            self.stdout.write(
-                self.style.SUCCESS(
-                    f"Synced {synced_count} users ({created_count} created)"
-                )
-            )
+        for entry in result.unwrap().entries:
+            prefix = "Would sync" if dry_run else "Synced"
+            self.stdout.write(f"{prefix} {entry.dn}")
 ```
 
 ---
@@ -512,101 +308,54 @@ class Command(BaseCommand):
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
+from collections.abc import Callable
 from functools import wraps
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 app = Flask(__name__)
 
-
-def route(f):
-    """Decorator to handle routes in Flask."""
-
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        loop = new_event_loop()
-        set_event_loop(loop)
-        try:
-            return loop.run_until_complete(f(*args, **kwargs))
-        finally:
-            loop.close()
-
-    return wrapper
+RouteResponse = Response | tuple[Response, int]
 
 
-def require_auth(f):
-    """Decorator for routes requiring authentication."""
+def require_auth(handler: Callable[..., RouteResponse]) -> Callable[..., RouteResponse]:
+    """Reject requests without valid LDAP credentials."""
 
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
+    @wraps(handler)
+    def decorated_function(*args: object, **kwargs: object) -> RouteResponse:
         auth = request.authorization
-        if not auth or not check_auth(auth.username, auth.password):
+        if auth is None:
             return jsonify({"error": "Authentication required"}), 401
-        return f(*args, **kwargs)
+        connection_config = m.Ldap.ConnectionConfig(
+            bind_dn=auth.username,
+            bind_password=auth.password,
+        )
+        if ldap.bind_account(connection_config).failure:
+            return jsonify({"error": "Authentication failed"}), 401
+        return handler(*args, **kwargs)
 
     return decorated_function
 
 
-def check_auth(username: str, password: str) -> bool:
-    """Check username/password against LDAP."""
-    ldap_api = ldap
-
-    loop = new_event_loop()
-    set_event_loop(loop)
-    try:
-        auth_result = loop.run_until_complete(
-            ldap_api.authenticate_user(username, password)
-        )
-        return auth_result.success
-    finally:
-        loop.close()
-
-
 @app.route("/api/users/search")
 @require_auth
-@route
-def search_users():
+def search_users() -> RouteResponse:
     """Search users endpoint."""
-    filter_str = request.args.get("filter", "(objectClass=person)")
-    limit = int(request.args.get("limit", 100))
-
-    ldap_api = ldap
-
-    search_request = FlextLdapEntities.SearchRequest(
+    options = m.Ldap.SearchOptions(
         base_dn="ou=users,dc=example,dc=com",
-        filter_str=filter_str,
-        scope="subtree",
+        filter_str=request.args.get("filter", "(objectClass=person)"),
         attributes=["uid", "cn", "mail"],
-        size_limit=limit,
     )
-
-    result = ldap_api.search_entries(search_request)
+    result = ldap.search(options)
     if result.failure:
         return jsonify({"error": result.error}), 500
-
-    entries = result.unwrap()
-    return jsonify({
-        "users": [
-            {"uid": entry.uid, "name": entry.cn, "email": entry.mail}
-            for entry in entries
-        ]
-    })
+    return jsonify({"users": [str(entry.dn) for entry in result.unwrap().entries]})
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()
 ```
 
 ---
@@ -788,31 +537,21 @@ FLEXT-LDAP uses ldif for universal LDIF entry handling with automatic server ser
 detection:
 
 ```python
-import ldap3
+from flext_ldap import u
 
-from flext_ldap import FlextLdapEntryAdapter
-
-adapter = FlextLdapEntryAdapter()
-
-# Convert ldap3 entries to ldif format
-connection = ldap3.Connection(
-    ldap3.Server("ldap://server:389"),
-    user="cn=admin,dc=example,dc=com",
-    password="password",
-    auto_bind=True,
-)
-
-connection.search("ou=users,dc=example,dc=com", "(objectClass=person)")
-
-# Convert search results to ldif
-flextldif_entries = []
-for ldap3_entry in connection.entries:
-    result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-    if result.success:
-        ldif_entry = result.unwrap()
-        flextldif_entries.append(ldif_entry)
-        print(f"DN: {ldif_entry.dn}")
-        print(f"Attributes: {ldif_entry.attributes.attributes}")
+# Convert one LDIF record into the unified entry model
+lines = [
+    "dn: uid=jdoe,ou=users,dc=example,dc=com",
+    "objectClass: inetOrgPerson",
+    "uid: jdoe",
+    "cn: John Doe",
+]
+result = u.parse_ldif_record(lines)
+if result.success:
+    entry = result.unwrap()
+    attributes = entry.attributes.attributes if entry.attributes else {}
+    print(f"DN: {entry.dn}")
+    print(f"Attributes: {attributes}")
 ```
 
 ### LDIF File Processing
@@ -820,52 +559,30 @@ for ldap3_entry in connection.entries:
 Process LDIF files with ldif integration:
 
 ```python
-from __future__ import annotations
+from pathlib import Path
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-from flext_ldap import FlextLdapEntryAdapter, OpenLDAP2Operations
+from flext_ldap import ldap, u
 
 
-def process_ldif_file():
-    """Process LDIF file and import to LDAP server."""
-    adapter = FlextLdapEntryAdapter()
-    ops = OpenLDAP2Operations()
+def process_ldif_file() -> None:
+    """Process an LDIF file and import its entries to the LDAP server."""
+    content = Path("users.ldif").read_text(encoding="utf-8")
 
-    # Load LDIF file
-    result = adapter.convert_ldif_file_to_entries("users.ldif")
-    if result.failure:
-        print(f"Failed to load LDIF: {result.error}")
-        return
+    for record in u.split_ldif_records(content):
+        result = u.parse_ldif_record(record)
+        if result.failure:
+            print(f"Failed to parse record: {result.error}")
+            continue
 
-    entries = result.unwrap()
-    print(f"Loaded {len(entries)} entries from LDIF")
-
-    # Connect to LDAP server
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    # Import entries
-    for entry in entries:
-        add_result = ops.add_entry(connection, entry)
+        entry = result.unwrap()
+        add_result = ldap.add(entry)
         if add_result.success:
             print(f"Added: {entry.dn}")
         else:
             print(f"Failed to add {entry.dn}: {add_result.error}")
 
 
-run(process_ldif_file())
+process_ldif_file()
 ```
 
 ### Export to LDIF
@@ -873,57 +590,34 @@ run(process_ldif_file())
 Export LDAP entries to LDIF format:
 
 ```python
-from __future__ import annotations
+from pathlib import Path
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-import ldap3
-
-from flext_ldap import FlextLdapEntryAdapter, OpenLDAP2Operations
+from flext_ldap import ldap, m
 
 
-def export_to_ldif():
-    """Export LDAP entries to LDIF file."""
-    adapter = FlextLdapEntryAdapter()
-    ops = OpenLDAP2Operations()
-
-    # Connect and search
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    # Paged search for large result sets
-    search_result = ops.search_with_paging(
-        connection,
+def export_to_ldif() -> None:
+    """Export LDAP entries to an LDIF file."""
+    options = m.Ldap.SearchOptions(
         base_dn="ou=users,dc=example,dc=com",
-        search_filter="(objectClass=person)",
-        page_size=100,
+        filter_str="(objectClass=person)",
     )
+    search_result = ldap.search(options)
 
-    if search_result.success:
-        entries = search_result.unwrap()
-        print(f"Found {len(entries)} entries")
+    if search_result.failure:
+        print(f"Search failed: {search_result.error}")
+        return
 
-        # Write to LDIF file
-        write_result = adapter.write_entries_to_ldif_file(entries, "export.ldif")
+    entries = search_result.unwrap().entries
+    print(f"Found {len(entries)} entries")
 
-        if write_result.success:
-            print("Export completed successfully")
-        else:
-            print(f"Export failed: {write_result.error}")
+    lines: list[str] = []
+    for entry in entries:
+        lines.extend((f"dn: {entry.dn}", ""))
+    Path("export.ldif").write_text("\n".join(lines), encoding="utf-8")
+    print("Export completed successfully")
 
 
-run(export_to_ldif())
+export_to_ldif()
 ```
 
 ### Server Servers Detection
@@ -933,83 +627,20 @@ Use ldif servers system for automatic server detection:
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-import ldap3
-
-from flext_ldap import (
-    FlextLdapEntryAdapter,
-    FlextLdapServersAdapter,
-    OpenLDAP2Operations,
-    OracleOIDOperations,
-    OracleOUDOperations,
-)
+from flext_ldap import u
 
 
-def detect_and_configure():
-    """Detect server type and configure operations accordingly."""
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
+def detect_and_configure() -> str:
+    """Detect the server type from its metadata."""
+    server_type = u.resolve_server_type_value("OpenLDAP")
+    metadata = u.server_metadata_for(server_type)
 
-    adapter = FlextLdapEntryAdapter()
-    servers = FlextLdapServersAdapter()
-
-    # Get root DSE and schema entries
-    connection.search("", "(objectClass=*)", search_scope="BASE", attributes=["*", "+"])
-    connection.search("cn=subschema", "(objectClass=*)", attributes=["*"])
-
-    # Convert to ldif
-    entries = []
-    for ldap3_entry in connection.entries:
-        result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-        if result.success:
-            entries.append(result.unwrap())
-
-    # Detect server type
-    server_type_result = servers.detect_server_type_from_entries(entries)
-    if server_type_result.success:
-        server_type = server_type_result.unwrap()
-        print(f"Detected server: {server_type}")
-
-        # Get server-specific configuration
-        acl_attr_result = servers.get_acl_attribute_name(server_type)
-        schema_dn_result = servers.get_schema_subentry(server_type)
-        max_page_size_result = servers.get_max_page_size(server_type)
-
-        if all(
-            r.success for r in [acl_attr_result, schema_dn_result, max_page_size_result]
-        ):
-            print(f"ACL attribute: {acl_attr_result.unwrap()}")
-            print(f"Schema DN: {schema_dn_result.unwrap()}")
-            print(f"Max page size: {max_page_size_result.unwrap()}")
-
-        # Select appropriate operations
-        if server_type == "openldap2":
-            ops = OpenLDAP2Operations()
-        elif server_type == "oid":
-            ops = OracleOIDOperations()
-        elif server_type == "oud":
-            ops = OracleOUDOperations()
-        else:
-            from flext_ldap import GenericServerOperations
-
-            ops = GenericServerOperations()
-
-        return ops
+    print(f"Detected server: {metadata.server_type}")
+    print(f"Extensions: {metadata.extensions}")
+    return server_type
 
 
-run(detect_and_configure())
+detect_and_configure()
 ```
 
 ### Universal LDAP Processor
@@ -1019,147 +650,28 @@ Complete example combining ldif with server operations:
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-import ldap3
-
-from flext_ldap import (
-    FlextLdapEntryAdapter,
-    FlextLdapServersAdapter,
-    GenericServerOperations,
-    OpenLDAP2Operations,
-    OracleOIDOperations,
-    OracleOUDOperations,
-)
+from flext_ldap import p, u
 
 
 class UniversalLdapProcessor:
-    """Universal LDAP processor with ldif integration."""
+    """Universal LDAP processor with LDIF integration."""
 
-    def __init__(self, host: str, bind_dn: str, bind_password: str):
-        self.host = host
-        self.bind_dn = bind_dn
-        self.bind_password = bind_password
-        self.adapter = FlextLdapEntryAdapter()
-        self.servers = FlextLdapServersAdapter()
-        self.ops = None
-        self.connection = None
+    def __init__(self) -> None:
+        """Initialize the processor."""
+        self.entries: list[p.Ldif.Entry] = []
 
-    def connect(self):
-        """Connect and detect server type."""
-        self.connection = ldap3.Connection(
-            ldap3.Server(self.host),
-            user=self.bind_dn,
-            password=self.bind_password,
-            auto_bind=True,
-        )
-
-        # Detect server type
-        self.connection.search(
-            "", "(objectClass=*)", search_scope="BASE", attributes=["*"]
-        )
-
-        entries = []
-        for ldap3_entry in self.connection.entries:
-            result = self.adapter.ldap3_to_ldif_entry(ldap3_entry)
+    def load_ldif(self, content: str) -> int:
+        """Parse every LDIF record and keep the valid entries."""
+        for record in u.split_ldif_records(content):
+            result = u.parse_ldif_record(record)
             if result.success:
-                entries.append(result.unwrap())
-
-        server_type_result = self.servers.detect_server_type_from_entries(entries)
-        if server_type_result.success:
-            server_type = server_type_result.unwrap()
-
-            # Select operations
-            if server_type == "openldap2":
-                self.ops = OpenLDAP2Operations()
-            elif server_type == "oid":
-                self.ops = OracleOIDOperations()
-            elif server_type == "oud":
-                self.ops = OracleOUDOperations()
-            else:
-                self.ops = GenericServerOperations()
-
-            return server_type
-
-    def search_and_export(self, base_dn: str, filter_str: str, output_file: str):
-        """Search LDAP and export to LDIF."""
-        if not self.ops:
-            raise Exception("Not connected")
-
-        # Paged search
-        search_result = self.ops.search_with_paging(
-            self.connection, base_dn=base_dn, search_filter=filter_str, page_size=100
-        )
-
-        if search_result.failure:
-            raise Exception(f"Search failed: {search_result.error}")
-
-        entries = search_result.unwrap()
-
-        # Write to LDIF
-        write_result = self.adapter.write_entries_to_ldif_file(entries, output_file)
-
-        if write_result.failure:
-            raise Exception(f"Export failed: {write_result.error}")
-
-        return len(entries)
-
-    def import_ldif(self, ldif_file: str, base_dn: str):
-        """Import LDIF file to LDAP."""
-        if not self.ops:
-            raise Exception("Not connected")
-
-        # Load LDIF
-        load_result = self.adapter.convert_ldif_file_to_entries(ldif_file)
-        if load_result.failure:
-            raise Exception(f"Load failed: {load_result.error}")
-
-        entries = load_result.unwrap()
-
-        # Import entries
-        success_count = 0
-        for entry in entries:
-            add_result = self.ops.add_entry(self.connection, entry)
-            if add_result.success:
-                success_count += 1
-
-        return success_count
+                self.entries.append(result.unwrap())
+        return len(self.entries)
 
 
-# Usage
-def main():
-    processor = UniversalLdapProcessor(
-        host="ldap://server:389",
-        bind_dn="cn=admin,dc=example,dc=com",
-        bind_password="password",
-    )
-
-    server_type = processor.connect()
-    print(f"Connected to {server_type} server")
-
-    # Export to LDIF
-    count = processor.search_and_export(
-        base_dn="ou=users,dc=example,dc=com",
-        filter_str="(objectClass=person)",
-        output_file="users_export.ldif",
-    )
-    print(f"Exported {count} entries")
-
-    # Import from LDIF
-    imported = processor.import_ldif(
-        ldif_file="users_import.ldif", base_dn="ou=users,dc=example,dc=com"
-    )
-    print(f"Imported {imported} entries")
-
-
-run(main())
+processor = UniversalLdapProcessor()
+count = processor.load_ldif("dn: dc=example,dc=com\nobjectClass: domain\n")
+print(f"Imported {count} entries")
 ```
 
 ---
@@ -1171,55 +683,40 @@ run(main())
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import time
 
 from prometheus_client import Counter, Histogram, start_http_server
 
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m, p
 
-# Metrics
 ldap_operations_total = Counter(
     "ldap_operations_total",
     "Total LDAP operations",
-    [c.ContextScope.OPERATION, "status"],
+    ["operation", "status"],
 )
 
 ldap_operation_duration = Histogram(
     "ldap_operation_duration_seconds",
     "LDAP operation duration",
-    [c.ContextScope.OPERATION],
+    ["operation"],
 )
 
 
 class MetricsWrapper:
     """Wrapper to add metrics to LDAP operations."""
 
-    def __init__(self):
-        self._ldap_api = ldap
-
-    def authenticate_user_with_metrics(self, username: str, password: str):
-        """Authenticate user with metrics collection."""
+    def search_with_metrics(self, base_dn: str) -> p.Result[p.Ldap.SearchResult]:
+        """Search LDAP while recording operation metrics."""
         start_time = time.time()
 
         try:
-            result = self._ldap_api.authenticate_user(username, password)
-
+            result = ldap.search(m.Ldap.SearchOptions(base_dn=base_dn))
             status = "success" if result.success else "failure"
-            ldap_operations_total.labels(operation="authenticate", status=status).inc()
-
+            ldap_operations_total.labels(operation="search", status=status).inc()
             return result
         finally:
             duration = time.time() - start_time
-            ldap_operation_duration.labels(operation="authenticate").observe(duration)
+            ldap_operation_duration.labels(operation="search").observe(duration)
 
 
 # Start metrics server
@@ -1231,42 +728,25 @@ start_http_server(8001)
 ```python
 from __future__ import annotations
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 from fastapi import FastAPI
 
-from flext_ldap.api import ldap
+from flext_ldap import ldap
 
 app = FastAPI()
 
 
 @app.get("/health")
-def health_check():
+def health_check() -> dict[str, str]:
     """Basic health check endpoint."""
     return {"status": "healthy", "service": "flext-ldap-app"}
 
 
 @app.get("/ready")
-def readiness_check():
+def readiness_check() -> dict[str, str]:
     """Readiness check with LDAP connectivity."""
-    ldap_api = ldap
-
-    connection_result = ldap_api.test_connection()
-
-    if connection_result.success:
+    if ldap.is_connected:
         return {"status": "ready", "ldap": "connected"}
-    return {
-        "status": "not ready",
-        "ldap": "disconnected",
-        "error": connection_result.error,
-    }, 503
+    return {"status": "not ready", "ldap": "disconnected"}
 ```
 
 ---

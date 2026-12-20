@@ -32,7 +32,7 @@
   - [ds-privilege-name ACLs](#ds-privilege-name-acls)
   - [OUD-Specific Features](#oud-specific-features)
 - [](#_7)
-- [🔧 Active Directory Operations (Stub)](#active-directory-operations-stub)
+- [🔧 Active Directory Operations (Planned)](#active-directory-operations-planned)
   - [Status](#status)
   - [Planned Features](#planned-features)
   - [Current Usage](#current-usage)
@@ -124,11 +124,11 @@
 - Returns: ["SIMPLE", "SASL/EXTERNAL", "SASL/DIGEST-MD5", "SASL/GSSAPI", "SASL/PLAIN"]
 - Schema location
 - VLV and paged results
-  - 🔧 Active Directory Operations (Stub)
+  - 🔧 Active Directory Operations (Planned)
     - **Status**
     - **Planned Features**
     - **Current Usage**
-- Available methods (return NotImplementedError)
+- Catalogued server identity
 - Basic info available
   - **Contributing AD Implementation**
   - 🔧 Generic Server Operations
@@ -205,9 +205,15 @@ Attribute: aci - Schema DN: cn=subschema - Lines: 310 - Version Support: RFC 451
 ## 📦 Importing Server Operations
 
 ```python
-# Import specific server operations
+from flext_ldap import FlextLdap, ldap, m, u
 
-# Import supporting components
+# Server operations run through the FlextLdap facade
+api: FlextLdap = ldap
+connection_config = m.Ldap.ConnectionConfig(host="ldap.example.com")
+
+# Server metadata describes each supported LDAP server
+metadata = u.Ldif.server_metadata_for("openldap2")
+print(f"Server type: {metadata.server_type}")
 ```
 
 ##
@@ -225,106 +231,84 @@ Attribute: aci - Schema DN: cn=subschema - Lines: 310 - Version Support: RFC 451
 ### **Basic Usage**
 
 ```python
-import ldap3
+import os
 
-from flext_ldap import OpenLDAP2Operations
+from flext_ldap import FlextLdap, m
 
-# Initialize operations
-ops = OpenLDAP2Operations()
-
-# Connection
-connection = ldap3.Connection(
-    ldap3.Server("ldap://openldap-server:389"),
-    user="cn=admin,dc=example,dc=com",
-    password="password",
-    auto_bind=True,
+connection_config = m.Ldap.ConnectionConfig(
+    host="openldap-server",
+    port=389,
+    bind_dn="cn=admin,dc=example,dc=com",
+    bind_password=os.environ["LDAP_BIND_PASSWORD"],
 )
 
-# Schema discovery
-schema_result = ops.discover_schema(connection)
-if schema_result.success:
-    schema = schema_result.unwrap()
-    print(f"Object classes: {len(schema['object_classes'])}")
-    print(f"Attribute types: {len(schema['attribute_types'])}")
-    print(f"Syntaxes: {len(schema['syntaxes'])}")
-    print(f"Matching rules: {len(schema['matching_rules'])}")
+api = FlextLdap()
+connect_result = api.connect(connection_config)
+if connect_result.success:
+    print(f"Connected: {api.is_connected}")
+else:
+    print(f"Connection failed: {connect_result.error}")
 ```
 
 ### **ACL Operations**
 
 ```python
-# Get ACLs from cn=settings entry
-acl_result = ops.get_acls(connection, dn="olcDatabase={1}mdb,cn=settings")
+from flext_ldap import u
 
-if acl_result.success:
-    acls = acl_result.unwrap()
-    for acl in acls:
-        print(f"ACL: {acl}")
-
-# Set ACLs
-new_acls = [
-    {"raw": '{0}to * by dn="cn=admin,dc=example,dc=com" write'},
-    {"raw": "{1}to * by self write by anonymous auth"},
+# OpenLDAP 2.x ACLs are raw clauses in the olcAccess attribute
+raw_acls = [
+    '{0}to * by dn="cn=admin,dc=example,dc=com" write',
+    "{1}to * by self write by anonymous auth",
 ]
 
-set_result = ops.set_acls(
-    connection, dn="olcDatabase={1}mdb,cn=settings", acls=new_acls
-)
+# Parse the raw clauses into typed ACL models
+acls = u.Ldif.as_acls([{"raw_acl": raw} for raw in raw_acls])
+for acl in acls:
+    print(f"ACL: {acl.raw_acl}")
 ```
 
 ### **Entry Operations**
 
 ```python
-from flext_ldif import FlextLdifModels
+from flext_ldap import m, u
 
-# Create entry
-entry = FlextLdifModels.Entry(
-    dn=FlextLdifModels.DN(value="cn=test,dc=example,dc=com"),
-    attributes=FlextLdifModels.Attributes(
+# Build a typed LDIF entry
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(
         attributes={
             "objectClass": ["person", "organizationalPerson"],
             "cn": ["test"],
             "sn": ["Test User"],
             "mail": ["test@example.com"],
-        }
+        },
     ),
 )
 
-# Add entry
-add_result = ops.add_entry(connection, entry)
-if add_result.success:
-    print("Entry added successfully")
-
-# Modify entry
-modify_result = ops.modify_entry(
-    connection,
-    dn="cn=test,dc=example,dc=com",
-    modifications={"mail": ["newemail@example.com"]},
-)
-
-# Delete entry
-delete_result = ops.delete_entry(connection, dn="cn=test,dc=example,dc=com")
+# Validate the entry through the public owner before sending it to a server
+normalized = u.Ldif.as_entry(entry)
+print(f"DN: {normalized.dn.value}")
+print(f"Attributes: {normalized.attributes.attributes}")
 ```
 
 ### **Paged Search**
 
 ```python
-# Large result set with paging
-search_result = ops.search_with_paging(
-    connection,
+from flext_ldap import m
+
+# Typed search options carry the paging bound (size_limit) and the selection
+search_options = m.Ldap.SearchOptions(
     base_dn="dc=example,dc=com",
-    search_filter="(objectClass=person)",
+    filter_str="(objectClass=person)",
     attributes=["cn", "mail", "sn"],
-    page_size=100,
+    size_limit=100,
 )
 
-if search_result.success:
-    entries = search_result.unwrap()
-    print(f"Found {len(entries)} entries")
-
-    for entry in entries:
-        print(f"DN: {entry.dn}")
-        print(f"Attributes: {entry.attributes}")
+search_result = m.Ldap.SearchResult(entries=[], search_options=search_options)
+print(f"Page size: {search_result.search_options.size_limit}")
+for entry in search_result.entries:
+    print(f"DN: {entry.dn}")
+    print(f"Attributes: {entry.attributes}")
 ```
 
 ##
@@ -341,16 +325,17 @@ if search_result.success:
 ### **Key Differences**
 
 ```python
-from flext_ldap import OpenLDAP1Operations
+from flext_ldap import u
 
-ops = OpenLDAP1Operations()
+# OpenLDAP 1.x keeps the legacy `access` ACL attribute and syntax
+metadata = u.Ldif.server_metadata_for("openldap1")
+print(f"Server type: {metadata.server_type}")
 
-# ACL attribute is different
-acl_attr = ops.get_acl_attribute_name()  # Returns "access"
-
-# ACL format is legacy syntax
 # access to <what> by <who> <access>
-legacy_acl = {"raw": 'access to * by dn="cn=admin,dc=example,dc=com" write'}
+legacy_acl = u.Ldif.as_acl(
+    {"raw_acl": 'access to * by dn="cn=admin,dc=example,dc=com" write'}
+)
+print(f"Legacy ACL: {legacy_acl.raw_acl}")
 ```
 
 **Note**: OpenLDAP 1.x extends OpenLDAP 2.x operations, only overriding ACL-related
@@ -371,53 +356,48 @@ methods for the legacy syntax.
 ### **Basic Usage**
 
 ```python
-from flext_ldap import OracleOIDOperations
+from flext_ldap import m, u
 
-ops = OracleOIDOperations()
-
-# Connection to Oracle OID
-connection = ldap3.Connection(
-    ldap3.Server("ldap://oid-server:389"),
-    user="cn=invalid_user",
-    password="password",
-    auto_bind=True,
+connection_config = m.Ldap.ConnectionConfig(
+    host="oid-server",
+    port=389,
+    bind_dn="cn=admin,dc=example,dc=com",
 )
 
-# Schema discovery (Oracle-specific)
-schema_result = ops.discover_schema(connection)
-if schema_result.success:
-    schema = schema_result.unwrap()
-    print(f"Server type: {schema['server_type']}")  # "oid"
+# Oracle OID metadata registers its server type and extensions
+metadata = u.Ldif.server_metadata_for("oid")
+print(f"Server type: {metadata.server_type}")
+print(f"Extensions: {metadata.extensions}")
 ```
 
 ### **Oracle OID ACLs**
 
 ```python
-# Get orclaci ACLs
-acl_result = ops.get_acls(connection, dn="dc=example,dc=com")
+from flext_ldap import u
 
-if acl_result.success:
-    acls = acl_result.unwrap()
-    for acl in acls:
-        print(f"OID ACL: {acl['raw']}")
+# Oracle OID stores ACLs in the orclaci attribute
+oid_acl = u.Ldif.as_acl(
+    {"raw_acl": 'access to entry by group="cn=admins" (browse,search,read)'}
+)
+print(f"OID ACL: {oid_acl.raw_acl}")
 
-# Set orclaci ACLs
-oid_acls = [{"raw": 'access to entry by group="cn=admins" (browse,search,read)'}]
-
-set_result = ops.set_acls(connection, "dc=example,dc=com", oid_acls)
+# OID and OUD permission vocabularies map through the public owner
+oud_permissions = u.Ldif.map_oid_to_oud_permissions({"browse": True, "search": True})
+print(f"OUD permissions: {oud_permissions}")
 ```
 
 ### **Oracle-Specific Features**
 
 ```python
-# Get OID defaults
-port = ops.get_default_port()  # 389 (LDAP) or 636 (LDAPS)
-schema_dn = ops.get_schema_dn()  # "cn=subschemasubentry"
-supports_vlv = ops.supports_vlv()  # True
+from flext_ldap import u
 
-# Bind mechanisms
-mechanisms = ops.get_bind_mechanisms()
-# Returns: ["SIMPLE", "SASL/EXTERNAL", "SASL/DIGEST-MD5"]
+# Oracle OID is one entry of the supported server catalog
+server_types = u.Ldif.resolve_all_server_types()
+print(f"Supported servers: {server_types}")
+
+# The normalized enum value is the typed server identity
+oid_type = u.Ldif.normalize_server_type("oid")
+print(f"Normalized: {oid_type}")
 ```
 
 ##
@@ -435,60 +415,57 @@ mechanisms = ops.get_bind_mechanisms()
 ### **Basic Usage**
 
 ```python
-from flext_ldap import OracleOUDOperations
+from flext_ldap import m, u
 
-ops = OracleOUDOperations()
-
-# Connection to Oracle OUD
-connection = ldap3.Connection(
-    ldap3.Server("ldap://oud-server:389"),
-    user="cn=Directory Manager",
-    password="password",
-    auto_bind=True,
+connection_config = m.Ldap.ConnectionConfig(
+    host="oud-server",
+    port=389,
+    bind_dn="cn=Directory Manager",
 )
 
-# Schema discovery
-schema_result = ops.discover_schema(connection)
-if schema_result.success:
-    schema = schema_result.unwrap()
-    print(f"Server type: {schema['server_type']}")  # "oud"
+metadata = u.Ldif.server_metadata_for("oud")
+print(f"Server type: {metadata.server_type}")
+print(f"Extensions: {metadata.extensions}")
 ```
 
 ### **ds-privilege-name ACLs**
 
 ```python
-# Get ds-privilege-name ACLs
-acl_result = ops.get_acls(connection, dn="dc=example,dc=com")
+from flext_ldap import u
 
-# Set ds-privilege-name ACLs
-oud_acls = [{"raw": "bypass-acl"}, {"raw": "settings-read"}, {"raw": "password-reset"}]
+# Oracle OUD ACLs are ds-privilege-name statements
+privileges = ["bypass-acl", "settings-read", "password-reset"]
+for privilege in privileges:
+    acl = u.Ldif.as_acl({"raw_acl": privilege})
+    print(f"OUD ACL: {acl.raw_acl}")
 
-set_result = ops.set_acls(connection, "cn=admin,dc=example,dc=com", oud_acls)
+# OUD permissions map back to the OID vocabulary
+print(u.Ldif.map_oud_to_oid_permissions({"browse": True, "search": True}))
 ```
 
 ### **OUD-Specific Features**
 
 ```python
-# Extended SASL mechanisms
-mechanisms = ops.get_bind_mechanisms()
-# Returns: ["SIMPLE", "SASL/EXTERNAL", "SASL/DIGEST-MD5", "SASL/GSSAPI", "SASL/PLAIN"]
+from flext_ldap import u
 
-# Schema location
-schema_dn = ops.get_schema_dn()  # "cn=schema"
+# OUD is based on 389 Directory Server; metadata carries its extensions
+metadata = u.Ldif.server_metadata_for("oud")
+print(f"Server type: {metadata.server_type}")
+print(f"Extensions: {metadata.extensions}")
 
-# VLV and paged results
-supports_vlv = ops.supports_vlv()  # True
-supports_paging = ops.supports_paged_results()  # True
+# Oracle server identities normalize to their typed enum values
+print(u.Ldif.normalize_server_type("OUD"))
 ```
 
 ##
 
-## 🔧 Active Directory Operations (Stub)
+## 🔧 Active Directory Operations (Planned)
 
 ### **Status**
 
-Currently implemented as a stub with `NotImplementedError` for most operations. Provides
-the interface for future implementation.
+Active Directory support is planned but not implemented. Validate any contribution
+against a real Active Directory server: no test double, mock or patched client stands in
+for the server.
 
 ### **Planned Features**
 
@@ -501,21 +478,15 @@ the interface for future implementation.
 ### **Current Usage**
 
 ```python
-from flext_ldap import ActiveDirectoryOperations
+from flext_ldap import u
 
-ops = ActiveDirectoryOperations()
+# Active Directory is catalogued with its own typed identity
+metadata = u.Ldif.server_metadata_for("ad")
+print(f"Server type: {metadata.server_type}")
+print(f"Extensions: {metadata.extensions}")
 
-# Available methods (return NotImplementedError)
-try:
-    schema_result = ops.discover_schema(connection)
-except Exception as e:
-    print(f"AD not implemented: {e}")
-    # Output: "Active Directory schema discovery not yet implemented..."
-
-# Basic info available
-port = ops.get_default_port()  # 389 (LDAP) or 636 (LDAPS)
-acl_attr = ops.get_acl_attribute_name()  # "nTSecurityDescriptor"
-schema_dn = ops.get_schema_dn()  # "cn=schema,cn=configuration"
+# The catalog lists every supported server type
+print(f"Supported servers: {u.Ldif.resolve_all_server_types()}")
 ```
 
 ### **Contributing AD Implementation**
@@ -528,7 +499,8 @@ If you want to contribute Active Directory support:
 1. Implement AD-specific entry normalization
 1. Add Global Catalog support
 
-See `src/flext_ldap/servers/ad_operations.py` for stub methods.
+See `src/flext_ldap/api.py` for the public facade and exercise the implementation
+against a real Active Directory server before proposing it.
 
 ##
 
@@ -550,35 +522,30 @@ operations that should work with any RFC 4510-compliant server.
 ### **Usage**
 
 ```python
-from flext_ldap import GenericServerOperations
+from flext_ldap import FlextLdap, m, u
 
-ops = GenericServerOperations()
-
-# Works with any RFC-compliant LDAP server
-connection = ldap3.Connection(
-    ldap3.Server("ldap://unknown-ldap-server:389"),
-    user="cn=admin,dc=example,dc=com",
-    password="password",
-    auto_bind=True,
+connection_config = m.Ldap.ConnectionConfig(
+    host="unknown-ldap-server",
+    port=389,
+    bind_dn="cn=admin,dc=example,dc=com",
 )
 
-# Basic schema discovery
-schema_result = ops.discover_schema(connection)
-if schema_result.success:
-    schema = schema_result.unwrap()
-    print(f"Server type: {schema['server_type']}")  # "generic"
+api = FlextLdap()
+connect_result = api.connect(connection_config)
+if connect_result.success:
+    print(f"Connected: {api.is_connected}")
 
-# Basic entry operations (should work on any server)
-entry = FlextLdifModels.Entry(...)
-add_result = ops.add_entry(connection, entry)
+# Detection falls back to the RFC server type when no vendor marker matches
+server_type = u.Ldap.detect_from_extensions([], ["dc=example,dc=com"])
+print(f"Server type: {server_type}")
 
-# Paged search (if supported by server)
-search_result = ops.search_with_paging(
-    connection,
+# Basic search options work on any RFC 4510-compliant server
+search_options = m.Ldap.SearchOptions(
     base_dn="dc=example,dc=com",
-    search_filter="(objectClass=*)",
-    page_size=100,
+    filter_str="(objectClass=*)",
+    size_limit=100,
 )
+print(f"Search base: {search_options.base_dn}")
 ```
 
 ### **Limitations**
@@ -595,30 +562,25 @@ search_result = ops.search_with_paging(
 All server operations integrate with the Entry Adapter for ldap3 ↔ ldif conversion:
 
 ```python
-from flext_ldap import FlextLdapEntryAdapter, OpenLDAP2Operations
+from flext_ldap import m, u
 
-adapter = FlextLdapEntryAdapter()
-ops = OpenLDAP2Operations()
+# Convert a raw search entry to the typed LDIF entry
+ldif_result = u.Ldap.search_entry_to_ldif_entry(
+    {"dn": "cn=test,dc=example,dc=com", "cn": ["test"], "objectClass": ["person"]}
+)
+if ldif_result.success:
+    ldif_entry = ldif_result.unwrap()
+    print(f"DN: {ldif_entry.dn.value}")
+    print(f"Attributes: {ldif_entry.attributes.attributes}")
 
-# Search and convert to ldif
-connection.search(base_dn, search_filter, attributes=attributes)
-for ldap3_entry in connection.entries:
-    # Convert ldap3 entry to ldif
-    ldif_result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-    if ldif_result.success:
-        ldif_entry = ldif_result.unwrap()
-
-        # Process with ldif models
-        print(f"DN: {ldif_entry.dn.value}")
-        print(f"Attributes: {ldif_entry.attributes.attributes}")
-
-# Create ldif entry and convert to ldap3
-ldif_entry = FlextLdifModels.Entry(...)
-attrs_result = adapter.ldif_entry_to_ldap3_attributes(ldif_entry)
-if attrs_result.success:
-    attributes = attrs_result.unwrap()
-    # Use with server operations
-    ops.add_entry(connection, ldif_entry)
+# Validate any entry through the public owner
+entry = u.Ldif.as_entry(
+    m.Ldif.Entry(
+        dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+        attributes=m.Ldif.Attributes(attributes={"cn": ["test"]}),
+    )
+)
+print(f"Validated DN: {u.Ldap.dn_str(entry)}")
 ```
 
 ##
@@ -628,36 +590,20 @@ if attrs_result.success:
 Server type detection using ldif servers:
 
 ```python
-from flext_ldap import FlextLdapServersAdapter
+from flext_ldap import u
 
-servers = FlextLdapServersAdapter()
+# Detect the server type from rootDSE facts
+server_type = u.Ldap.detect_server_type(
+    vendor_name="OpenLDAP",
+    vendor_version="2.4",
+    naming_contexts=["dc=example,dc=com"],
+    supported_extensions=[],
+)
+print(f"Detected server: {server_type}")
 
-# Detect server type from entries
-entries = [...]  # List of FlextLdifModels.Entry
-server_type_result = servers.detect_server_type_from_entries(entries)
-
-if server_type_result.success:
-    server_type = server_type_result.unwrap()
-    print(f"Detected server: {server_type}")
-
-    # Get server-specific information
-    acl_attr_result = servers.get_acl_attribute_name(server_type)
-    schema_dn_result = servers.get_schema_subentry(server_type)
-    acl_format_result = servers.get_acl_format(server_type)
-
-    print(f"ACL attribute: {acl_attr_result.unwrap()}")
-    print(f"Schema DN: {schema_dn_result.unwrap()}")
-    print(f"ACL format: {acl_format_result.unwrap()}")
-
-# Automatic server operations selection
-if server_type == "openldap2":
-    ops = OpenLDAP2Operations()
-elif server_type == "oid":
-    ops = OracleOIDOperations()
-elif server_type == "oud":
-    ops = OracleOUDOperations()
-else:
-    ops = GenericServerOperations()
+# Metadata follows the detected type
+metadata = u.Ldif.server_metadata_for(server_type)
+print(f"Server type: {metadata.server_type}")
 ```
 
 ##
@@ -717,12 +663,11 @@ OID: 5000 - Oracle OUD: 1000 - AD: 1000 - Generic: 1000
 Always detect the server type for optimal operations:
 
 ```python
-servers = FlextLdapServersAdapter()
-server_type_result = servers.detect_server_type_from_entries(entries)
+from flext_ldap import u
 
-if server_type_result.success:
-    server_type = server_type_result.unwrap()
-    # Select appropriate operations class
+# Always detect the server type before selecting behavior
+server_type = u.Ldap.detect_from_root_dse({"vendorName": ["OpenLDAP"]})
+print(f"Detected server: {server_type}")
 ```
 
 ### **2. Handle Errors Explicitly**
@@ -730,10 +675,11 @@ if server_type_result.success:
 All operations return `r` - always check for failures:
 
 ```python
-result = ops.add_entry(connection, entry)
+from flext_ldap import r
+
+result = r.fail("Bind rejected by the server")
 if result.failure:
     print(f"Operation failed: {result.error}")
-    # Handle error appropriately
 else:
     print("Operation succeeded")
 ```
@@ -743,13 +689,15 @@ else:
 Always use the Entry Adapter for conversions:
 
 ```python
-adapter = FlextLdapEntryAdapter()
+from flext_ldap import m, u
 
-# ldap3 → ldif
-ldif_result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-
-# ldif → ldap3
-attrs_result = adapter.ldif_entry_to_ldap3_attributes(ldif_entry)
+entry = u.Ldif.as_entry(
+    m.Ldif.Entry(
+        dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+        attributes=m.Ldif.Attributes(attributes={"cn": ["test"]}),
+    )
+)
+print(f"DN: {u.Ldap.dn_str(entry)}")
 ```
 
 ### **4. Server-Specific Normalization**
@@ -757,10 +705,17 @@ attrs_result = adapter.ldif_entry_to_ldap3_attributes(ldif_entry)
 Each server may require specific entry normalization:
 
 ```python
-norm_result = ops.normalize_entry(entry)
+from flext_ldap import m, u
+
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="CN=Test, DC=Example, DC=Com"),
+    attributes=m.Ldif.Attributes(attributes={"CN": ["Test"]}),
+)
+
+norm_result = u.Ldif.normalize_entry_dn(entry)
 if norm_result.success:
     normalized_entry = norm_result.unwrap()
-    # Use normalized entry
+    print(f"Normalized DN: {normalized_entry.dn.value}")
 ```
 
 ### **5. Connection Management**
@@ -768,16 +723,21 @@ if norm_result.success:
 Proper connection lifecycle:
 
 ```python
-# Create connection
-connection = ldap3.Connection(...)
-connection.bind()
+import os
 
-try:
-    # Operations
-    result = ops.add_entry(connection, entry)
-finally:
-    # Always unbind
-    connection.unbind()
+from flext_ldap import FlextLdap, m
+
+connection_config = m.Ldap.ConnectionConfig(
+    host="ldap.example.com",
+    bind_dn="cn=admin,dc=example,dc=com",
+    bind_password=os.environ["LDAP_BIND_PASSWORD"],
+)
+
+with FlextLdap() as api:
+    connect_result = api.connect(connection_config)
+    if connect_result.success:
+        print(f"Connected: {api.is_connected}")
+# The context manager disconnects on exit
 ```
 
 ##
@@ -789,47 +749,60 @@ finally:
 **Schema Discovery Fails**:
 
 ```python
-# Check if server is properly connected
-if not connection.bound:
-    print("Connection not bound - check credentials")
+from flext_ldap import u
 
-# Check schema DN
-schema_dn = ops.get_schema_dn()
-print(f"Trying schema DN: {schema_dn}")
+# Check the connection target before schema discovery
+server = u.Ldap.create_server_from_url("ldap://openldap-server:389")
+print(f"Server host: {server.host}")
+
+# Root DSE evidence identifies the server when metadata is unknown
+server_type = u.Ldap.detect_from_root_dse({"vendorName": ["OpenLDAP"]})
+print(f"Detected: {server_type}")
 ```
 
 **ACL Operations Not Working**:
 
 ```python
-# Verify ACL attribute for server
-acl_attr = ops.get_acl_attribute_name()
-print(f"Using ACL attribute: {acl_attr}")
+from flext_ldap import u
 
-# Check permissions
-# ACL operations typically require admin privileges
+# Parse the ACL line to verify it is well formed
+acl = u.Ldif.as_acl({"raw_acl": 'to * by dn="cn=admin,dc=example,dc=com" write'})
+print(f"ACL: {acl.raw_acl}")
+print(f"Server type: {acl.server_type}")
 ```
 
 **Paged Search Timing Out**:
 
 ```python
-# Reduce page size
-result = ops.search_with_paging(
-    connection,
-    base_dn,
-    search_filter,
-    page_size=50,  # Smaller page size
+from flext_ldap import m
+
+# Reduce the page bound for slow servers
+search_options = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str="(objectClass=person)",
+    size_limit=50,
 )
+print(f"Page size: {search_options.size_limit}")
 ```
 
 **Entry Addition Fails**:
 
 ```python
-# Check entry normalization
-norm_result = ops.normalize_entry(entry)
+from flext_ldap import m, u
+
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(
+        attributes={"cn": ["test"], "objectClass": ["person"]}
+    ),
+)
+
+# Check entry normalization before adding it to the server
+norm_result = u.Ldif.normalize_entry_dn(entry)
 if norm_result.failure:
     print(f"Normalization failed: {norm_result.error}")
-
-# Verify required object classes and attributes
+else:
+    print(f"Normalized DN: {norm_result.unwrap().dn.value}")
 ```
 
 ##
