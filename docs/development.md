@@ -166,7 +166,7 @@ pre-commit install
 make setup --with dev,test,docs
 
 # Verify development setup
-ai-hub run -- python -c "from flext_ldap.api import ldap; u.Cli.print('✅ Development setup complete')"
+ai-hub run -- python -c "from flext_ldap import ldap; print('✅ Development setup complete')"
 ```
 
 ---
@@ -302,141 +302,84 @@ pytest --cov=src/flext_ldap --cov-report=term-missing | grep -E "operations\.py|
 **1. Single Responsibility Classes**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import FlextLdap, ldap, p, u
 
 
-class FlextLdapUserService:
+class LdapUserService:
     """Single responsibility - user operations only."""
 
     def __init__(self) -> None:
-        self._client = get_ldap_client()
+        self._api: FlextLdap = ldap
         self.logger = u.fetch_logger(__name__)
 
-    def authenticate_user(
-        self, username: str, password: str
-    ) -> p.Result[FlextLdapUser]:
-        """Authenticate user with proper error handling."""
-        # Implementation...
+    def find_user(self, dn: str) -> p.Result[p.Ldap.SearchResult]:
+        """Find one user entry by distinguished name."""
+        self.logger.debug("Searching user", dn=dn)
+        return self._api.find_entry(dn)
 ```
 
 **2. r Pattern**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import ldap, m, p, r
 
 
 # ✅ CORRECT - Explicit error handling
-def create_user(self, request: CreateUserRequest) -> p.Result[FlextLdapUser]:
-    if not request.is_valid():
-        return r[FlextLdapUser].fail("Invalid user data")
-
-    result = self._client.create_entry(request.to_ldap_entry())
+def create_user(entry: m.Ldif.Entry) -> p.Result[p.Ldap.OperationResult]:
+    result = ldap.add(entry)
     if result.failure:
-        return r[FlextLdapUser].fail(f"User creation failed: {result.error}")
+        return r.fail(f"User creation failed: {result.error}")
+    return r.ok(result.unwrap())
 
-    return r[FlextLdapUser].ok(FlextLdapUser.from_ldap_entry(result.unwrap()))
 
-
-# ❌ WRONG - Try/catch fallbacks
-def create_user(self, request: CreateUserRequest) -> FlextLdapUser | None:
-    try:
-        # Implementation...
-        return user
-    except Exception:
-        return None  # FORBIDDEN
+# ❌ WRONG - Fallback that hides the failure
+def create_user_unsafe(entry: m.Ldif.Entry) -> p.Ldap.OperationResult | None:
+    return ldap.add(entry).unwrap_or(None)  # FORBIDDEN
 ```
 
 **3. Parameter Object Pattern**
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m, p
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+
+# ✅ CORRECT - The typed parameter object
+def search_entries(request: m.Ldap.SearchOptions) -> p.Result[p.Ldap.SearchResult]:
+    """Run one search with a parameter object."""
+    return ldap.search(request)
+
+
+options = m.Ldap.SearchOptions(
+    base_dn="ou=users,dc=example,dc=com",
+    filter_str="(objectClass=person)",
+    scope="subtree",
+    size_limit=100,
+    time_limit=30,
 )
+search_entries(options)
 
 
-# ✅ CORRECT - Parameter objects for complex operations
-@dataclass
-class SearchRequest:
-    base_dn: str
-    filter_str: str
-    scope: str
-    attributes: t.StringList
-    size_limit: int = 100
-    time_limit: int = 30
-
-
-def search_entries(self, request: SearchRequest) -> p.Result[List[LdapEntry]]:
-    # Implementation using parameter object
-    ...
-
-
-# ❌ WRONG - Multiple parameters
-def search_entries(
-    self,
-    base_dn: str,
-    filter_str: str,
-    scope: str,
-    attributes: t.StringList,
-    size_limit: int,
-    time_limit: int,
-):
-    # FORBIDDEN - use parameter objects
-    ...
+# ❌ WRONG - Loose primitive payload
+payload = {"base_dn": "dc=example,dc=com", "filter": "(objectClass=person)"}
 ```
 
 **4. Value Object Validation**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import m
 
 
-@dataclass(frozen=True)
-class DN:
-    """RFC 4514 compliant Distinguished Name."""
+def parse_dn(value: str) -> m.Ldif.DN | None:
+    """Parse a DN, returning None when it is invalid."""
+    try:
+        dn = m.Ldif.DN(value=value)
+    except ValueError:
+        return None
+    return dn
 
-    value: str
 
-    def __post_init__(self) -> None:
-        if not self._is_valid_dn():
-            raise ValueError(f"Invalid DN: {self.value}")
-
-    def _is_valid_dn(self) -> bool:
-        # DN validation logic
-        return bool(self.value and "=" in self.value and "," in self.value)
+dn = parse_dn("cn=John Doe,ou=users,dc=example,dc=com")
+print(dn.value if dn is not None else "invalid DN")
 ```
 
 ---
@@ -446,29 +389,14 @@ class DN:
 ### Type Safety Requirements
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import p, r
 
 
-# All public APIs must have complete type annotations
-def authenticate_user(self, username: str, password: str) -> p.Result[FlextLdapUser]:
-    """Complete type signature required."""
-
-
-# Generic types for r patterns
-T = TypeVar("T")
-
-
-class FlextLdapService(Generic[T]):
-    """Generic service with type constraints."""
+def first_or_fail[T](items: list[T], message: str) -> p.Result[T]:
+    """Keep the payload type across the railway."""
+    if not items:
+        return r.fail(message)
+    return r.ok(items[0])
 ```
 
 ### Import Organization
@@ -486,83 +414,47 @@ class FlextLdapService(Generic[T]):
 ### Unit Test Structure
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import pytest
 
-from flext_ldap import FlextLdapUser
+from flext_ldap import m
 
 
-class TestFlextLdapUser:
-    """Test domain entity behavior."""
+class TestLdifDn:
+    """Test the DN value object behavior."""
 
-    def test_user_validation_success(self):
-        """Test valid user data passes validation."""
-        user = FlextLdapUser(
-            dn="cn=john.doe,ou=users,dc=example,dc=com",
-            uid="john.doe",
-            cn="John Doe",
-            sn="Doe",
-        )
+    def test_valid_dn(self) -> None:
+        """Test valid DN data passes validation."""
+        dn = m.Ldif.DN(value="cn=john.doe,ou=users,dc=example,dc=com")
+        assert dn.value.startswith("cn=john.doe")
 
-        assert user.is_valid()
-        tm.that(user.get_display_name(), eq="John Doe")
+    def test_invalid_dn(self) -> None:
+        """Test invalid DN data fails validation."""
+        with pytest.raises(ValueError, match="RFC 4514"):
+            m.Ldif.DN(value="invalid-dn")
 
-    def test_user_validation_failure(self):
-        """Test invalid user data fails validation."""
-        user = FlextLdapUser(
-            dn="",  # Invalid empty DN
-            uid="john.doe",
-            cn="John Doe",
-            sn="Doe",
-        )
-
-        assert not user.is_valid()
-
-    @c.Tests.MARK.parametrize(
-        "uid,expected",
+    @pytest.mark.parametrize(
+        ("value", "expected"),
         [
-            ("john.doe", True),
-            ("", False),
-            ("a", False),  # Too short
+            ("cn=john.doe,ou=users,dc=example,dc=com", True),
+            ("invalid-dn", False),
         ],
     )
-    def test_uid_validation(self, uid: str, expected: bool):
-        """Test UID validation with parameters."""
-        user = FlextLdapUser(
-            dn="cn=test,dc=example,dc=com", uid=uid, cn="Test User", sn="User"
-        )
-
-        tm.that(user.is_valid(), eq=expected)
+    def test_dn_validation(self, value: str, *, expected: bool) -> None:
+        """Test DN validation with parameters."""
+        try:
+            m.Ldif.DN(value=value)
+        except ValueError:
+            assert not expected
+        else:
+            assert expected
 ```
 
 ### Integration Test Structure
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import pytest
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 
 @pytest.mark.integration
@@ -570,140 +462,53 @@ from flext_ldap.api import ldap
 class TestLdapOperations:
     """Integration tests with real LDAP server."""
 
-    def test_user_authentication_success(self, ldap_server):
-        """Test successful user authentication."""
-        api = ldap
+    def test_find_entry(self) -> None:
+        """Test finding one entry by distinguished name."""
+        result = ldap.find_entry("cn=admin,dc=flext,dc=local")
+        assert result.success
 
-        # Create test user first
-        create_request = FlextLdapEntities.CreateUserRequest(
-            dn="cn=test.user,ou=users,dc=flext,dc=local",
-            uid="test.user",
-            cn="Test User",
-            sn="User",
-            password="test123",
-        )
-
-        create_result = api.create_user(create_request)
-        assert create_result.success
-
-        # Test authentication
-        auth_result = api.authenticate_user("test.user", "test123")
-        assert auth_result.success
-
-        user = auth_result.unwrap()
-        tm.that(user.uid, eq="test.user")
-        tm.that(user.cn, eq="Test User")
-
-    def test_user_search(self, ldap_server):
+    def test_user_search(self) -> None:
         """Test user search functionality."""
-        api = ldap
-
-        search_request = FlextLdapEntities.SearchRequest(
+        search_options = m.Ldap.SearchOptions(
             base_dn="dc=flext,dc=local",
             filter_str="(objectClass=person)",
             scope="subtree",
             attributes=["uid", "cn", "mail"],
         )
 
-        result = api.search_entries(search_request)
-        tm.ok(result.success)
-
-        entries = result.unwrap()
-        assert isinstance(entries, list)
+        result = ldap.search(search_options)
+        assert result.success
 ```
 
 ### Test Fixtures
 
 ```python
-from __future__ import annotations
+import pytest
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import m
+
 
 # tests/conftest.py
-import pytest
-from flext_tests import tk
 
-from flext_ldap import FlextLdapSettings, set_flext_ldap_settings
+@pytest.fixture(scope="session")
+def ldap_connection() -> m.Ldap.ConnectionConfig:
+    """Provide the connection configuration of the test server.
 
+    Returns:
+        The connection configuration for the LDAP test server.
 
-@pytest.fixture(scope=c.ContextScope.SESSION)
-def ldap_server():
-    """Docker LDAP server for integration tests using tk."""
-    docker_manager = tk()
-
-    # Start LDAP container using tk
-    container_result = docker_manager.run_container(
-        image="osixia/openldap:1.5.0",
-        name="flext-ldap-test-server",
-        ports={"389/tcp": 3390},
-        environment={
-            "LDAP_ORGANISATION": "FLEXT Test",
-            "LDAP_DOMAIN": "internal.invalid",
-            "LDAP_ADMIN_PASSWORD": "admin123",
-        },
-        detach=True,
-        remove=True,
-    )
-
-    if container_result.failure:
-        pytest.skip(f"Failed to start LDAP container: {container_result.error}")
-
-    container_id = container_result.unwrap()
-
-    # Wait for server to be ready using tk health check
-    health_result = docker_manager.wait_for_container_health(
-        container_name="flext-ldap-test-server",
-        health_command="ldapsearch -x -H ldap://localhost:389 -b '' -s base",
-        timeout=30,
-    )
-
-    if health_result.failure:
-        pytest.skip(f"LDAP server not ready: {health_result.error}")
-
-    # Configure flext-ldap for testing
-    test_config = FlextLdapSettings(
-        host="localhost",
-        port=3390,
-        bind_dn="cn=admin,dc=flext,dc=local",
-        bind_password="admin123",
-        base_dn="dc=flext,dc=local",
-    )
-    set_flext_ldap_settings(test_config)
-
-    yield container_id
-
-    # Cleanup using tk
-    docker_manager.stop_container("flext-ldap-test-server", remove=True)
+    """
+    return m.Ldap.ConnectionConfig(host="localhost", port=3390)
 
 
 @pytest.fixture
-def authenticated_user():
-    """Fixture for authenticated user tests."""
-    api = ldap
-
-    # Create test user
-    create_request = FlextLdapEntities.CreateUserRequest(
-        dn="cn=auth.test,ou=users,dc=flext,dc=local",
-        uid="auth.test",
-        cn="Auth Test",
-        sn="Test",
-        password="auth123",
+def search_options() -> m.Ldap.SearchOptions:
+    """Build one reusable search parameter object."""
+    return m.Ldap.SearchOptions(
+        base_dn="dc=flext,dc=local",
+        filter_str="(objectClass=person)",
+        scope="subtree",
     )
-
-    create_result = api.create_user(create_request)
-    assert create_result.success
-
-    yield create_result.unwrap()
-
-    # Cleanup user
-    api.delete_user("cn=auth.test,ou=users,dc=flext,dc=local")
 ```
 
 ---
@@ -713,19 +518,10 @@ def authenticated_user():
 ### Code Documentation
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import FlextLdap, m, p
 
 
-class FlextLdapClients:
+class LdapDirectory:
     """High-level LDAP API following Clean Architecture patterns.
 
     This class serves as the main entry point for LDAP operations,
@@ -733,44 +529,32 @@ class FlextLdapClients:
 
     Examples:
         Basic usage:
-        >>> api = ldap
-        >>> result = api.test_connection()
+        >>> api = FlextLdap.fetch_global()
+        >>> result = api.search(m.Ldap.SearchOptions(base_dn="dc=example,dc=com"))
         >>> if result.success:
-        ...     print("Connected to LDAP server")
-
-        User authentication:
-        >>> auth_result = api.authenticate_user("john.doe", "password")
-        >>> if auth_result.success:
-        ...     user = auth_result.unwrap()
-        ...     print(f"Welcome, {user.cn}")
+        ...     print("Search completed")
 
     """
 
-    def authenticate_user(
-        self, username: str, password: str
-    ) -> p.Result[FlextLdapUser]:
-        """Authenticate user credentials against LDAP directory.
+    def find_entry(self, dn: str) -> p.Result[p.Ldap.SearchResult]:
+        """Find one entry by distinguished name.
 
         Args:
-            username: User identifier (uid attribute)
-            password: User password for authentication
+            dn: Distinguished name of the entry.
 
         Returns:
-            r containing authenticated user t.JsonValue on success,
-            or error message on failure.
+            The search result on success, or an error message on failure.
 
         Raises:
             No exceptions raised - all errors returned via r.
 
         Examples:
-            >>> result = api.authenticate_user("john.doe", "secret123")
+            >>> result = FlextLdap.fetch_global().find_entry("cn=admin,dc=example")
             >>> if result.success:
-            ...     user = result.unwrap()
-            ...     print(f"Authenticated: {user.cn}")
-            >>> else:
-            ...     print(f"Authentication failed: {result.error}")
+            ...     print(f"Found: {result.unwrap()}")
 
         """
+        return FlextLdap.fetch_global().find_entry(dn)
 ```
 
 ### API Documentation
@@ -791,22 +575,24 @@ All public APIs require comprehensive documentation including:
 ### Connection Management
 
 ```python
-# Use connection pooling for high-traffic scenarios
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import m
 
-settings = FlextLdapSettings(
+# Connection settings for high-traffic scenarios
+connection = m.Ldap.ConnectionConfig(
     host="ldap.example.com",
-    pool_size=10,  # Adjust based on load
-    connection_timeout=5,
-    receive_timeout=15,
+    port=389,
+    timeout=5,  # Adjust based on load
+    auto_bind=True,
 )
+print(f"Connecting to {connection.host}:{connection.port}")
 ```
 
 ### Search Optimization
 
 ```python
-# Optimize LDAP searches
-search_request = FlextLdapEntities.SearchRequest(
+from flext_ldap import m
+
+search_options = m.Ldap.SearchOptions(
     base_dn="ou=users,dc=example,dc=com",  # Use specific base DN
     filter_str="(&(objectClass=person)(uid=j*))",  # Indexed attributes
     scope="onelevel",  # Minimal scope needed
@@ -819,14 +605,23 @@ search_request = FlextLdapEntities.SearchRequest(
 ### Best Practices
 
 ```python
-# Use context managers for resource management
-with get_ldap_client() as client:
-    result = client.search(search_request)
-    # Client automatically closed
+from flext_ldap import ldap, m
+
+# One connection reused for every operation
+connection = m.Ldap.ConnectionConfig(host="ldap.example.com")
+connected = ldap.connect(connection)
+if connected.success:
+    result = ldap.search(m.Ldap.SearchOptions(base_dn="dc=example,dc=com"))
+    print(result)
+    ldap.disconnect()
 
 # Batch operations for efficiency
-users_to_create = [user1, user2, user3]
-results = gather(*[api.create_user(user) for user in users_to_create])
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=user1,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(attributes={"cn": ["user1"]}),
+)
+batch = ldap.batch_upsert([entry])
+print(batch.success)
 ```
 
 ---

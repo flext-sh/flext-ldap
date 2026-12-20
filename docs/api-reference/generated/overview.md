@@ -20,14 +20,13 @@
 - Project class: `domain`
 - Keywords: `adapter`, `clean-architecture`, `ddd`, `enterprise`, `flext`,
   `integration`, `ldap`, `typed`
-- Main facades: `FlextLdap`, `FlextLdapConfig`, `FlextLdapConstants`, `FlextLdapModels`,
-  `FlextLdapModelsConfigNamespace`, `FlextLdapProtocols`, `FlextLdapService`,
-  `FlextLdapSettings` (+3 more)
-- Alias exports: `c`, `d`, `e`, `h`, `m`, `p`, `r`, `s`, `t`, `u`, `x`
-- Public symbol exports: `FlextLdap`, `FlextLdapConfig`, `FlextLdapConstants`,
-  `FlextLdapModels`, `FlextLdapModelsConfigNamespace`, `FlextLdapProtocols`,
-  `FlextLdapService`, `FlextLdapSettings`, `FlextLdapTypes`, `FlextLdapUtilities` (+5
-  more)
+- Main facades: `FlextLdapVersion`, `FlextLdapConfig`, `FlextLdapSettings`, `FlextLdap`,
+  `FlextLdapService`, `FlextLdapModelsConfigNamespace`, `FlextLdapConstants`,
+  `FlextLdapModels` (+3 more)
+- Alias exports: `s`, `c`, `m`, `p`, `t`, `u`, `d`, `e`, `h`, `r`, `x`
+- Public symbol exports: `FlextLdapVersion`, `FlextLdapConfig`, `config`,
+  `FlextLdapSettings`, `settings`, `FlextLdap`, `ldap`, `FlextLdapService`, `main`,
+  `FlextLdapModelsConfigNamespace` (+5 more)
 - Exported module shortcuts: *none*
 - Generated module pages: `9`
 

@@ -31,6 +31,7 @@
 - [Getting Help](#getting-help)
   - [Information to Include in Bug Reports](#information-to-include-in-bug-reports)
   - [Diagnostic Information Collection](#diagnostic-information-collection)
+  - [LDAP detector result contract](#ldap-detector-result-contract)
 
 <!-- TOC END -->
 
@@ -139,24 +140,19 @@ ldapsearch -x -H ldap://ldap.example.com:389 -ZZ -D \
 1. **Configure certificate verification settings**
 
 ```python
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import m
 
-# Disable certificate verification (development only)
-settings = FlextLdapSettings(
-    host="ldap.example.com",
-    port=636,
-    use_ssl=True,
-    verify_certs=False,  # Only for testing!
-)
+# Development only: skip certificate verification
+development = m.Ldap.ConnectionConfig(use_ssl=True, tls_validate="none")
 
 # Proper certificate configuration
-settings = FlextLdapSettings(
-    host="ldap.example.com",
-    port=636,
+production = m.Ldap.ConnectionConfig(
     use_ssl=True,
-    ca_cert_file="/etc/ssl/certs/ca-bundle.pem",
-    verify_certs=True,
+    tls_validate="required",
+    ca_certs_file="/etc/ssl/certs/ca-certificates.crt",
 )
+print(f"Development TLS: {development.tls_validate}")
+print(f"Production TLS: {production.tls_validate}")
 ```
 
 ---
@@ -174,35 +170,23 @@ AuthenticationError: Authentication failed: Invalid credentials
 **Diagnosis:**
 
 ```python
-from __future__ import annotations
+from flext_ldap import FlextLdapSettings, ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+settings = FlextLdapSettings()
+connection = m.Ldap.ConnectionConfig(
+    host=settings.Ldap.host,
+    port=settings.Ldap.port,
+    bind_dn=settings.Ldap.bind_dn,
+    bind_password=settings.Ldap.bind_password,
 )
 
-from flext_ldap.api import ldap
-
-
-def diagnose_auth():
-    api = ldap
-
-    # Test connection without authentication
-    connection_result = api.test_connection()
-    print(f"Connection: {connection_result.success}")
-
-    # Test with known admin credentials
-    auth_result = api.authenticate_user("admin", "admin-password")
-    print(f"Auth result: {auth_result.success}")
-    if auth_result.failure:
-        print(f"Error: {auth_result.error}")
-
-
-run(diagnose_auth())
+# Test the bind with the configured credentials
+result = ldap.bind_account(connection)
+if result.success:
+    answer = result.unwrap()
+    print(f"Bind accepted: {answer.accepted} ({answer.description})")
+else:
+    print(f"Bind failed: {result.error}")
 ```
 
 **Solutions:**
@@ -239,28 +223,18 @@ dn = "cn=John\\, Doe,ou=users,dc=example,dc=com"
 **Validation:**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-from flext_ldap import m, p
+from flext_ldap import m
 
 
 def validate_dn(dn_string: str) -> bool:
     """Validate DN format."""
     try:
-        dn = m.Ldif.DN(value=dn_string)
-        return True
-    except ValueError as e:
-        print(f"Invalid DN: {e}")
+        m.Ldif.DN(value=dn_string)
+    except ValueError as error:
+        print(f"Invalid DN: {error}")
         return False
+    else:
+        return True
 
 
 # Test DN validation
@@ -312,39 +286,21 @@ filter_str = "(|(cn=John*)(mail=*@example.com))"
 **Filter Validation:**
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+# RFC 4515: escape the special characters of a filter value
+user_input = "John (Doe)"
+escaped = user_input.replace("\\", "\\\\")
+escaped = escaped.replace("(", "\\28").replace(")", "\\29")
+
+# The search parameter object carries the filter to the server
+options = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str=f"(cn={escaped})",
+    scope="subtree",
 )
-
-
-def validate_filter(filter_string: str) -> bool:
-    """Validate LDAP filter syntax."""
-    try:
-        ldap_filter = FlextLdapModels.Values.Filter(expression=filter_string)
-        return True
-    except ValueError as e:
-        print(f"Invalid filter: {e}")
-        return False
-
-
-# Test filters
-test_filters = [
-    "(objectClass=person)",
-    "(&(objectClass=person)(uid=j*))",
-    "(|(cn=John*)(mail=*@example.com))",
-    "invalid-filter-format",
-]
-
-for test_filter in test_filters:
-    result = validate_filter(test_filter)
-    print(f"{test_filter}: {'✅' if result else '❌'}")
+result = ldap.search(options)
+print(f"Search ok: {result.success}")
 ```
 
 ### Search Base DN Not Found
@@ -357,44 +313,23 @@ SearchError: No such t.JsonValue: ou=users,dc=example,dc=com
 
 **Diagnosis:**
 
-```text
-from __future__ import annotations
+```python
+from flext_ldap import ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+search_options = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str="(objectClass=*)",
+    scope="onelevel",
+    attributes=["dn", "objectClass"],
 )
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
-
-
-def diagnose_base_dn():
-    api = ldap
-
-    # Search from root to find available bases
-    search_request = FlextLdapEntities.SearchRequest(
-        base_dn="dc=example,dc=com",
-        filter_str="(objectClass=*)",
-        scope="onelevel",  # Only immediate children
-        attributes=["dn", "objectClass"],
-    )
-
-    result = api.search_entries(search_request)
-    if result.success:
-        entries = result.unwrap()
-        print("Available organizational units:")
-        for entry in entries:
-            print(f"  {entry.dn}")
-    else:
-        print(f"Root search failed: {result.error}")
-
-
-run(diagnose_base_dn())
+result = ldap.search(search_options)
+if result.success:
+    print("Available entries:")
+    for entry in result.unwrap().entries:
+        print(f"  {entry.dn}")
+else:
+    print(f"Root search failed: {result.error}")
 ```
 
 ---
@@ -411,27 +346,13 @@ run(diagnose_base_dn())
 **Diagnosis:**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import time
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 
-def diagnose_performance():
-    api = ldap
-
-    # Test different search scopes and filters
+def diagnose_performance() -> None:
+    """Compare search scopes and filters."""
     test_cases = [
         {
             "name": "Base scope (fastest)",
@@ -454,27 +375,25 @@ def diagnose_performance():
     ]
 
     for test_case in test_cases:
-        start_time = time.time()
-
-        search_request = FlextLdapEntities.SearchRequest(
-            base_dn=test_case["base_dn"],
-            filter_str=test_case["filter"],
-            scope=test_case["scope"],
-            attributes=["dn"],
-            size_limit=100,
+        start_time = time.perf_counter()
+        result = ldap.search(
+            m.Ldap.SearchOptions(
+                base_dn=test_case["base_dn"],
+                filter_str=test_case["filter"],
+                scope=test_case["scope"],
+                attributes=["dn"],
+                size_limit=100,
+            )
         )
-
-        result = api.search_entries(search_request)
-        duration = time.time() - start_time
-
+        duration = time.perf_counter() - start_time
         if result.success:
-            count = len(result.unwrap())
+            count = len(result.unwrap().entries)
             print(f"{test_case['name']}: {count} results in {duration:.2f}s")
         else:
             print(f"{test_case['name']}: Failed - {result.error}")
 
 
-run(diagnose_performance())
+diagnose_performance()
 ```
 
 **Optimization Solutions:**
@@ -482,14 +401,20 @@ run(diagnose_performance())
 1. **Use specific base DNs:**
 
 ```python
-# ❌ Inefficient - searches entire directory
-search_request = FlextLdapEntities.SearchRequest(
-    base_dn="dc=example,dc=com", filter_str="(uid=john.doe)", scope="subtree"
+from flext_ldap import m
+
+# ❌ Inefficient - searches the entire directory
+inefficient = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str="(uid=john.doe)",
+    scope="subtree",
 )
 
-# ✅ Efficient - searches specific branch
-search_request = FlextLdapEntities.SearchRequest(
-    base_dn="ou=users,dc=example,dc=com", filter_str="(uid=john.doe)", scope="onelevel"
+# ✅ Efficient - searches a specific branch
+efficient = m.Ldap.SearchOptions(
+    base_dn="ou=users,dc=example,dc=com",
+    filter_str="(uid=john.doe)",
+    scope="onelevel",
 )
 ```
 
@@ -509,7 +434,9 @@ filter_str = "(&(objectClass=person)(uid=john.doe))"
 1. **Limit result sets:**
 
 ```python
-search_request = FlextLdapEntities.SearchRequest(
+from flext_ldap import m
+
+search_options = m.Ldap.SearchOptions(
     base_dn="ou=users,dc=example,dc=com",
     filter_str="(objectClass=person)",
     scope="subtree",
@@ -530,12 +457,11 @@ ConnectionError: Connection pool exhausted
 **Diagnosis:**
 
 ```python
-# Check connection pool configuration
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import FlextLdapSettings
 
-settings = FlextLdapSettings.from_env()
-print(f"Pool size: {settings.pool_size}")
-print(f"Connection timeout: {settings.connection_timeout}")
+settings = FlextLdapSettings()
+print(f"Host: {settings.Ldap.host}")
+print(f"Connection timeout: {settings.Ldap.timeout}")
 ```
 
 **Solutions:**
@@ -543,40 +469,36 @@ print(f"Connection timeout: {settings.connection_timeout}")
 1. **Increase pool size:**
 
 ```python
-settings = FlextLdapSettings(
+from flext_ldap import m
+
+connection = m.Ldap.ConnectionConfig(
     host="ldap.example.com",
-    pool_size=20,  # Increase from default 5
-    connection_timeout=10,
-    receive_timeout=30,
+    port=389,
+    timeout=10,  # Seconds before the connection attempt fails
+    auto_bind=True,
 )
+print(f"Connecting to {connection.host}:{connection.port}")
 ```
 
 1. **Implement connection reuse:**
 
 ```python
-from __future__ import annotations
+from collections.abc import Sequence
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+from flext_ldap import FlextLdap, ldap, m, p
 
 
-class LDAPService:
-    def __init__(self):
-        self._api = ldap  # Reuse single instance
+class LdapService:
+    """Reuse one facade instance for multiple operations."""
 
-    def multiple_operations(self, users: list):
-        """Perform multiple operations with same connection."""
-        results = []
-        for user in users:
-            result = self._api.authenticate_user(user.username, user.password)
-            results.append(result)
-        return results
+    def __init__(self) -> None:
+        self._api: FlextLdap = ldap
+
+    def connect_all(
+        self, configurations: Sequence[m.Ldap.ConnectionConfig]
+    ) -> list[p.Result[bool]]:
+        """Connect every configuration through the same facade."""
+        return [self._api.connect(config) for config in configurations]
 ```
 
 ---
@@ -588,32 +510,20 @@ class LDAPService:
 **Diagnosis:**
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import os
 
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import FlextLdapSettings
 
 
-def diagnose_config():
+def diagnose_config() -> None:
     """Check configuration values."""
-    settings = FlextLdapSettings.from_env()
+    settings = FlextLdapSettings()
 
     print("LDAP Configuration:")
-    print(f"  Host: {settings.host}")
-    print(f"  Port: {settings.port}")
-    print(f"  Use SSL: {settings.use_ssl}")
-    print(f"  Bind DN: {settings.bind_dn}")
-    print(f"  Base DN: {settings.base_dn}")
+    print(f"  Host: {settings.Ldap.host}")
+    print(f"  Port: {settings.Ldap.port}")
+    print(f"  Use SSL: {settings.Ldap.use_ssl}")
+    print(f"  Bind DN: {settings.Ldap.bind_dn}")
 
     # Check environment variables
     env_vars = [
@@ -686,29 +596,19 @@ ImportError: cannot import name 'FlextLdapClients' from 'flext_ldap'
 **Diagnosis:**
 
 ```python
-# Check package installation
-import pkg_resources
+from importlib import metadata
+
+from flext_ldap import FlextLdapModels, ldap
 
 try:
-    version = pkg_resources.get_distribution("flext-ldap").version
-    print(f"flext-ldap version: {version}")
-except pkg_resources.DistributionNotFound:
+    version = metadata.version("flext-ldap")
+except metadata.PackageNotFoundError:
     print("flext-ldap not installed")
+else:
+    print(f"flext-ldap version: {version}")
 
-# Check available imports
-try:
-    from flext_ldap.api import ldap
-
-    print("✅ flext_ldap.api.ldap available")
-except ImportError as e:
-    print(f"❌ Import error: {e}")
-
-try:
-    from flext_ldap import FlextLdapEntities
-
-    print("✅ FlextLdapEntities available")
-except ImportError as e:
-    print(f"❌ Import error: {e}")
+print(f"✅ Facade available: {type(ldap).__name__}")
+print(f"✅ Models namespace available: {FlextLdapModels.__name__}")
 ```
 
 ### Test Environment Setup
@@ -755,45 +655,24 @@ make ldap-test-server
 ### r Error Handling
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+result = ldap.bind_account(
+    m.Ldap.ConnectionConfig(bind_dn="cn=admin,dc=example,dc=com")
 )
 
-from flext_ldap.api import ldap
-
-
-def handle_errors_properly():
-    """Demonstrate proper error handling with r."""
-    api = ldap
-
-    # Always check result status
-    result = api.authenticate_user("test", "wrong-password")
-
-    if result.success:
-        user = result.unwrap()
-        print(f"Success: {user.cn}")
-    else:
-        # Extract error message
-        error_msg = result.error
-        print(f"Error: {error_msg}")
-
-        # Handle specific error types
-        if "Invalid credentials" in error_msg:
-            print("Suggestion: Check username and password")
-        elif "Connection refused" in error_msg:
-            print("Suggestion: Check LDAP server status")
-        elif "No such t.JsonValue" in error_msg:
-            print("Suggestion: Verify user exists in directory")
-
-
-run(handle_errors_properly())
+if result.success:
+    answer = result.unwrap()
+    print(f"Bind accepted: {answer.accepted}")
+else:
+    error_msg = result.error or ""
+    print(f"Error: {error_msg}")
+    if "invalid credentials" in error_msg.lower():
+        print("Suggestion: Check the bind DN and password")
+    elif "connection refused" in error_msg.lower():
+        print("Suggestion: Check the LDAP server status")
+    elif "no such object" in error_msg.lower():
+        print("Suggestion: Verify the base DN exists in the directory")
 ```
 
 ---
@@ -803,14 +682,13 @@ run(handle_errors_properly())
 ### Enable Debug Logging
 
 ```python
-from flext_cli import u
+import logging
 
-# Enable debug logging
+from flext_ldap import u
+
 logging.basicConfig(level=logging.DEBUG)
-
-# FLEXT logger with debug level
 logger = u.fetch_logger(__name__)
-logger.setLevel(logging.DEBUG)
+logger.debug("LDAP debug logging enabled")
 ```
 
 ### Network Debugging
@@ -832,30 +710,15 @@ ldapwhoami -v -x -H ldap://server:389 -D \
 ### Performance Profiling
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import cProfile
 import pstats
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
+from flext_ldap import ldap, m
 
 
-def profile_ldap_operations():
+def profile_ldap_operations() -> None:
     """Profile LDAP operations for performance analysis."""
-    api = ldap
-
-    # Create multiple search requests
-    search_request = FlextLdapEntities.SearchRequest(
+    search_options = m.Ldap.SearchOptions(
         base_dn="dc=example,dc=com",
         filter_str="(objectClass=person)",
         scope="subtree",
@@ -865,17 +728,16 @@ def profile_ldap_operations():
 
     # Perform multiple operations
     for _ in range(10):
-        result = api.search_entries(search_request)
+        result = ldap.search(search_options)
         if result.failure:
             print(f"Search failed: {result.error}")
 
 
-def run_profiling():
+def run_profiling() -> None:
+    """Profile ten searches and print the top functions."""
     profiler = cProfile.Profile()
     profiler.enable()
-
-    run(profile_ldap_operations())
-
+    profile_ldap_operations()
     profiler.disable()
     stats = pstats.Stats(profiler)
     stats.sort_stats("cumulative")
@@ -922,50 +784,33 @@ When reporting issues, include:
 ### Diagnostic Information Collection
 
 ```python
-from __future__ import annotations
-
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
 import sys
+from importlib import metadata
 
-import pkg_resources
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import FlextLdapSettings
 
 
-def collect_diagnostic_info():
+def collect_diagnostic_info() -> None:
     """Collect diagnostic information for bug reports."""
     print("=== FLEXT-LDAP Diagnostic Information ===")
-
-    # System information
     print(f"Python version: {sys.version}")
     print(f"Platform: {sys.platform}")
 
     # Package versions
-    packages = ["flext-ldap", "flext-core", "ldap3", "pydantic"]
-    for package in packages:
+    for package in ["flext-ldap", "flext-core", "ldap3", "pydantic"]:
         try:
-            version = pkg_resources.get_distribution(package).version
-            print(f"{package}: {version}")
-        except pkg_resources.DistributionNotFound:
+            version = metadata.version(package)
+        except metadata.PackageNotFoundError:
             print(f"{package}: Not installed")
+        else:
+            print(f"{package}: {version}")
 
     # Configuration (sanitized)
-    try:
-        settings = FlextLdapSettings.from_env()
-        print(f"LDAP Host: {settings.host}")
-        print(f"LDAP Port: {settings.port}")
-        print(f"Use SSL: {settings.use_ssl}")
-        print(f"Base DN: {settings.base_dn}")
-        print("Bind credentials: [CONFIGURED]")
-    except Exception as e:
-        print(f"Configuration error: {e}")
+    settings = FlextLdapSettings()
+    print(f"LDAP Host: {settings.Ldap.host}")
+    print(f"LDAP Port: {settings.Ldap.port}")
+    print(f"Use SSL: {settings.Ldap.use_ssl}")
+    print("Bind credentials: [CONFIGURED]")
 
 
 collect_diagnostic_info()

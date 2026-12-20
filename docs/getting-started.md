@@ -139,7 +139,7 @@ ai-hub run -- make check   # Run quality checks to verify installation
 Test your installation:
 
 ```bash
-ai-hub run -- python -c "from flext_ldap.api import ldap; u.Cli.print('Installation successful')"
+ai-hub run -- python -c "from flext_ldap import ldap; print('Installation successful')"
 ```
 
 ---
@@ -171,18 +171,18 @@ export FLEXT_LDAP_POOL_SIZE=5
 Create `flext_ldap.settings.py`:
 
 ```python
-from Flext_ldap import FlextLdapSettings
+from flext_ldap import FlextLdapSettings
 
 settings = FlextLdapSettings(
-    host="ldap.example.com",
-    port=636,
-    use_ssl=True,
-    base_dn="dc=example,dc=com",
-    bind_dn="cn=admin,dc=example,dc=com",
-    bind_password="your-password",
-    timeout=30,
-    pool_size=5,
+    Ldap=FlextLdapSettings.LdapSettings(
+        host="ldap.example.com",
+        port=636,
+        use_ssl=True,
+        bind_dn="cn=admin,dc=example,dc=com",
+        timeout=30,
+    ),
 )
+print(f"Connecting to {settings.Ldap.host}:{settings.Ldap.port}")
 ```
 
 ---
@@ -192,109 +192,64 @@ settings = FlextLdapSettings(
 ### **Basic Connection Test**
 
 ```python
-from __future__ import annotations
+from flext_ldap import FlextLdapSettings, ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+settings = FlextLdapSettings()
+connection = m.Ldap.ConnectionConfig(
+    host=settings.Ldap.host,
+    port=settings.Ldap.port,
+    use_ssl=settings.Ldap.use_ssl,
+    bind_dn=settings.Ldap.bind_dn,
+    bind_password=settings.Ldap.bind_password,
 )
 
-from flext_ldap.api import ldap
-
-
-def test_connection():
-    """Test basic LDAP connectivity."""
-    api = ldap
-
-    result = api.test_connection()
-    if result.success:
-        print("✅ LDAP connection successful")
-    else:
-        print(f"❌ Connection failed: {result.error}")
-
-
-run(test_connection())
+result = ldap.connect(connection)
+if result.success:
+    print("✅ LDAP connection successful")
+else:
+    print(f"❌ Connection failed: {result.error}")
 ```
 
 ### **Simple Directory Search**
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+search_options = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str="(objectClass=organizationalUnit)",
+    scope="subtree",
+    attributes=["ou", "description"],
 )
 
-from flext_ldap import FlextLdapEntities
-from flext_ldap.api import ldap
-
-
-def basic_search():
-    """Perform a basic directory search."""
-    api = ldap
-
-    search_request = FlextLdapEntities.SearchRequest(
-        base_dn="dc=example,dc=com",
-        filter_str="(objectClass=organizationalUnit)",
-        scope="subtree",
-        attributes=["ou", "description"],
-    )
-
-    result = api.search_entries(search_request)
-    if result.success:
-        entries = result.unwrap()
-        print(f"Found {len(entries)} organizational units:")
-        for entry in entries:
-            print(f"  - {entry.ou}: {entry.description}")
-    else:
-        print(f"Search failed: {result.error}")
-
-
-run(basic_search())
+result = ldap.search(search_options)
+if result.success:
+    entries = result.unwrap().entries
+    print(f"Found {len(entries)} organizational units:")
+    for entry in entries:
+        print(f"  - {entry.dn}")
+else:
+    print(f"Search failed: {result.error}")
 ```
 
 ### **User Authentication**
 
 ```python
-from __future__ import annotations
+import os
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+from flext_ldap import m, u
+
+connection = m.Ldap.ConnectionConfig(host="ldap.example.com")
+result = u.Ldap.bind_account(
+    connection,
+    user="john.doe",
+    password=os.environ["FLEXT_LDAP_BIND_PASSWORD"],
 )
-
-from flext_ldap.api import ldap
-
-
-def authenticate_user():
-    """Authenticate a user against LDAP."""
-    api = ldap
-
-    username = "john.doe"
-    password = "user-password"
-
-    result = api.authenticate_user(username, password)
-    if result.success:
-        user = result.unwrap()
-        print(f"✅ Authentication successful for {user.uid}")
-    else:
-        print(f"❌ Authentication failed: {result.error}")
-
-
-run(authenticate_user())
+if result.success:
+    answer = result.unwrap()
+    print(f"✅ Bind accepted for {answer.dn}")
+else:
+    print(f"❌ Authentication failed: {result.error}")
 ```
 
 ---
@@ -306,75 +261,26 @@ run(authenticate_user())
 FLEXT-LDAP provides server-specific implementations with automatic server detection:
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+server_type = u.Ldap.detect_server_type(
+    vendor_name="OpenLDAP",
+    vendor_version="2.6",
+    naming_contexts=["dc=example,dc=com"],
+    supported_extensions=[],
 )
+print(f"Detected server: {server_type}")
 
-import ldap3
-
-from flext_ldap import (
-    FlextLdapEntryAdapter,
-    FlextLdapServersAdapter,
-    OpenLDAP2Operations,
-    OracleOIDOperations,
+options = m.Ldap.SearchOptions(
+    base_dn="dc=example,dc=com",
+    filter_str="(objectClass=*)",
+    attributes=["dn", "objectClass"],
 )
-
-
-def server_specific_operations():
-    """Use server-specific operations with automatic detection."""
-    # Connect to LDAP server
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    # Initialize adapters
-    adapter = FlextLdapEntryAdapter()
-    servers = FlextLdapServersAdapter()
-
-    # Search for entries
-    connection.search("dc=example,dc=com", "(objectClass=*)", attributes=["*"])
-
-    # Convert to ldif
-    entries = []
-    for ldap3_entry in connection.entries:
-        result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-        if result.success:
-            entries.append(result.unwrap())
-
-    # Detect server type
-    server_type_result = servers.detect_server_type_from_entries(entries)
-    if server_type_result.success:
-        server_type = server_type_result.unwrap()
-        print(f"Detected server: {server_type}")
-
-        # Select appropriate operations
-        if server_type == "openldap2":
-            ops = OpenLDAP2Operations()
-        elif server_type == "oid":
-            ops = OracleOIDOperations()
-        else:
-            from flext_ldap import GenericServerOperations
-
-            ops = GenericServerOperations()
-
-        # Discover schema
-        schema_result = ops.discover_schema(connection)
-        if schema_result.success:
-            schema = schema_result.unwrap()
-            print(f"Object classes: {len(schema['object_classes'])}")
-
-
-run(server_specific_operations())
+result = ldap.search(options)
+if result.success:
+    print(f"Entries found: {len(result.unwrap().entries)}")
+else:
+    print(f"Search failed: {result.error}")
 ```
 
 ### **Entry Conversion (ldap3 ↔ ldif)**
@@ -382,32 +288,27 @@ run(server_specific_operations())
 Convert between ldap3 and ldif entry formats:
 
 ```python
-from flext_ldif import FlextLdifModels
+from flext_ldap import ldap, m
 
-from flext_ldap import FlextLdapEntryAdapter
+# ldap → ldif: search results already carry LDIF entries
+result = ldap.find_entry("cn=test,dc=example,dc=com")
+if result.success:
+    for entry in result.unwrap().entries:
+        print(f"DN: {entry.dn}")
 
-adapter = FlextLdapEntryAdapter()
-
-# ldap3 → ldif
-connection.search("dc=example,dc=com", "(objectClass=person)")
-for ldap3_entry in connection.entries:
-    ldif_result = adapter.ldap3_to_ldif_entry(ldap3_entry)
-    if ldif_result.success:
-        ldif_entry = ldif_result.unwrap()
-        print(f"DN: {ldif_entry.dn}")
-
-# ldif → ldap3
-ldif_entry = FlextLdifModels.Entry(
-    dn=FlextLdifModels.DN(value="cn=test,dc=example,dc=com"),
-    attributes=FlextLdifModels.Attributes(
-        attributes={"objectClass": ["person"], "cn": ["test"], "sn": ["Test User"]}
+# ldif → ldap: build a typed entry and send it to the directory
+entry = m.Ldif.Entry(
+    dn=m.Ldif.DN(value="cn=test,dc=example,dc=com"),
+    attributes=m.Ldif.Attributes(
+        attributes={
+            "objectClass": ["person"],
+            "cn": ["test"],
+            "sn": ["Test User"],
+        }
     ),
 )
-
-attrs_result = adapter.ldif_entry_to_ldap3_attributes(ldif_entry)
-if attrs_result.success:
-    attributes = attrs_result.unwrap()
-    connection.add(str(ldif_entry.dn), attributes=attributes)
+add_result = ldap.add(entry)
+print(add_result.success)
 ```
 
 ### **Schema Discovery**
@@ -415,44 +316,17 @@ if attrs_result.success:
 Discover schema from different LDAP server types:
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
+result = ldap.find_entry(
+    "cn=Subschema",
+    attributes=["objectClasses", "attributeTypes", "ldapSyntaxes"],
 )
-
-import ldap3
-
-from flext_ldap import OpenLDAP2Operations
-
-
-def discover_schema():
-    """Discover schema from OpenLDAP 2.x server."""
-    ops = OpenLDAP2Operations()
-
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    schema_result = ops.discover_schema(connection)
-    if schema_result.success:
-        schema = schema_result.unwrap()
-
-        print(f"Object Classes: {len(schema['object_classes'])}")
-        print(f"Attribute Types: {len(schema['attribute_types'])}")
-        print(f"Syntaxes: {len(schema['syntaxes'])}")
-        print(f"Server Type: {schema['server_type']}")
-
-
-run(discover_schema())
+if result.success:
+    for schema_entry in result.unwrap().entries:
+        print(f"Schema entry: {schema_entry.dn}")
+else:
+    print(f"Schema discovery failed: {result.error}")
 ```
 
 ### **ACL Management**
@@ -460,53 +334,18 @@ run(discover_schema())
 Manage server-specific ACLs:
 
 ```python
-from __future__ import annotations
+from flext_ldap import m, u
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
+raw_acl = '{0}to * by dn="cn=admin,dc=example,dc=com" write'
 
-import ldap3
+# Parse one ACL line into the typed model
+acl = u.Ldif.as_acl(m.Ldif.Acl(raw_acl=raw_acl))
+print(f"Server type: {acl.server_type}")
+print(f"Target: {acl.target}")
 
-from flext_ldap import OpenLDAP2Operations
-
-
-def manage_acls():
-    """Get and set ACLs on OpenLDAP 2.x server."""
-    ops = OpenLDAP2Operations()
-
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    # Get ACLs
-    dn = "olcDatabase={1}mdb,cn=settings"
-    acl_result = ops.get_acls(connection, dn)
-
-    if acl_result.success:
-        acls = acl_result.unwrap()
-        print(f"Found {len(acls)} ACLs")
-
-        # Set new ACLs
-        new_acls = [
-            {"raw": '{0}to * by dn="cn=admin" write'},
-            {"raw": "{1}to * by self write by anonymous auth"},
-        ]
-
-        set_result = ops.set_acls(connection, dn, new_acls)
-        if set_result.success:
-            print("ACLs updated successfully")
-
-
-run(manage_acls())
+# Parse a whole ACL attribute value
+parsed = u.Ldif.as_acls([m.Ldif.Acl(raw_acl=raw_acl)])
+print(f"Parsed ACLs: {len(parsed)}")
 ```
 
 ### **Paged Search**
@@ -514,49 +353,26 @@ run(manage_acls())
 Execute paged searches with automatic pagination:
 
 ```python
-from __future__ import annotations
+from flext_ldap import ldap, m
 
-from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    MutableMapping,
-    MutableSequence,
-    Sequence,
-)
-
-import ldap3
-
-from flext_ldap import OpenLDAP2Operations
-
-
-def paged_search():
-    """Execute paged search with automatic pagination."""
-    ops = OpenLDAP2Operations()
-
-    connection = ldap3.Connection(
-        ldap3.Server("ldap://server:389"),
-        user="cn=admin,dc=example,dc=com",
-        password="password",
-        auto_bind=True,
-    )
-
-    result = ops.search_with_paging(
-        connection,
+# auto_range drives paged results over large result sets
+connection = m.Ldap.ConnectionConfig(auto_range=True)
+connected = ldap.connect(connection)
+if connected.success:
+    options = m.Ldap.SearchOptions(
         base_dn="ou=users,dc=example,dc=com",
-        search_filter="(objectClass=person)",
+        filter_str="(objectClass=person)",
         attributes=["uid", "cn", "mail"],
-        page_size=100,
+        size_limit=100,
     )
-
+    result = ldap.search(options)
     if result.success:
-        entries = result.unwrap()
-        print(f"Found {len(entries)} entries")
-        for entry in entries:
+        for entry in result.unwrap().entries:
             print(f"  DN: {entry.dn}")
-
-
-run(paged_search())
+    else:
+        print(f"Search failed: {result.error}")
+else:
+    print(f"Connection failed: {connected.error}")
 ```
 
 ---
