@@ -332,9 +332,9 @@ metadata = u.Ldif.server_metadata_for("openldap1")
 print(f"Server type: {metadata.server_type}")
 
 # access to <what> by <who> <access>
-legacy_acl = u.Ldif.as_acl(
-    {"raw_acl": 'access to * by dn="cn=admin,dc=example,dc=com" write'}
-)
+legacy_acl = u.Ldif.as_acl({
+    "raw_acl": 'access to * by dn="cn=admin,dc=example,dc=com" write'
+})
 print(f"Legacy ACL: {legacy_acl.raw_acl}")
 ```
 
@@ -376,9 +376,9 @@ print(f"Extensions: {metadata.extensions}")
 from flext_ldap import u
 
 # Oracle OID stores ACLs in the orclaci attribute
-oid_acl = u.Ldif.as_acl(
-    {"raw_acl": 'access to entry by group="cn=admins" (browse,search,read)'}
-)
+oid_acl = u.Ldif.as_acl({
+    "raw_acl": 'access to entry by group="cn=admins" (browse,search,read)'
+})
 print(f"OID ACL: {oid_acl.raw_acl}")
 
 # OID and OUD permission vocabularies map through the public owner
@@ -565,9 +565,11 @@ All server operations integrate with the Entry Adapter for ldap3 ↔ ldif conver
 from flext_ldap import m, u
 
 # Convert a raw search entry to the typed LDIF entry
-ldif_result = u.Ldap.search_entry_to_ldif_entry(
-    {"dn": "cn=test,dc=example,dc=com", "cn": ["test"], "objectClass": ["person"]}
-)
+ldif_result = u.Ldap.search_entry_to_ldif_entry({
+    "dn": "cn=test,dc=example,dc=com",
+    "cn": ["test"],
+    "objectClass": ["person"],
+})
 if ldif_result.success:
     ldif_entry = ldif_result.unwrap()
     print(f"DN: {ldif_entry.dn.value}")

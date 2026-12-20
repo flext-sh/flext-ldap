@@ -112,9 +112,7 @@ class UserService:
         )
         result = ldap.bind_account(connection_config)
         if result.failure:
-            self.logger.error(
-                "Authentication failed", extra={"error": result.error}
-            )
+            self.logger.error("Authentication failed", extra={"error": result.error})
         return result
 ```
 
