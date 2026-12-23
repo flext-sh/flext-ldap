@@ -490,6 +490,7 @@ from flext_ldap import m
 
 # tests/conftest.py
 
+
 @pytest.fixture(scope="session")
 def ldap_connection() -> m.Ldap.ConnectionConfig:
     """Provide the connection configuration of the test server.
