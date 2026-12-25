@@ -16,17 +16,18 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from flext_core import m, t
+from flext_core import FlextSettingsConfig, m, t
 from flext_ldif import FlextLdifSettings
-from pydantic_settings import SettingsConfigDict
 
 
 class FlextLdapSettings(FlextLdifSettings):
     """LDAP runtime settings."""
 
-    model_config: ClassVar[t.SettingsConfigDict] = SettingsConfigDict(
-        env_prefix="FLEXT_LDAP_",
-        extra="ignore",
+    model_config: ClassVar[FlextSettingsConfig.SettingsConfigDict] = (
+        FlextSettingsConfig.SettingsConfigDict(
+            env_prefix="FLEXT_LDAP_",
+            extra="ignore",
+        )
     )
 
     class LdapSettings(m.BaseModel):
