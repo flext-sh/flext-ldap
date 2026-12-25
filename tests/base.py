@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import override
 
-from flext_tests.base import FlextTestsServiceBase
+from flext_tests import FlextTestsServiceBase
 
 import flext_ldap
 import tests
