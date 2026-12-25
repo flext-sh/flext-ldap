@@ -19,7 +19,7 @@ from tests import FlextLdapUtilities, p
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from flext_tests.docker import FlextTestsDocker
+    from flext_tests import FlextTestsDocker
 
     from tests import t
 
