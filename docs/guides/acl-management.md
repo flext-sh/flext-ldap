@@ -140,9 +140,7 @@ print(f"Parsed ACL: {unified_acl.name}")
 from flext_ldap import c, u
 
 # Extract permissions and target from an ACI (389 DS / Apache DS)
-aci_content = (
-    '(version 3.0; acl "users read"; allow (read) userdn="ldap:///anyone";)'
-)
+aci_content = '(version 3.0; acl "users read"; allow (read) userdn="ldap:///anyone";)'
 permissions = u.extract_permissions(aci_content, c.Ldif.ACL_ALLOW_DENY_PATTERN)
 target_clause = u.build_aci_target_clause(
     ["mail"], target_dn="ou=users,dc=example,dc=com"
@@ -256,9 +254,7 @@ print(unified_acl.model_dump())
 from flext_ldap import u
 
 # Validate an ACI line
-acl_line = (
-    'aci: (version 3.0; acl "test"; allow (read) userdn="ldap:///anyone";)'
-)
+acl_line = 'aci: (version 3.0; acl "test"; allow (read) userdn="ldap:///anyone";)'
 valid, content = u.validate_aci_format(acl_line)
 
 if valid:
@@ -284,9 +280,7 @@ for oracle_acl in oracle_acls:
     unified_acl = m.Ldif.Acl(
         name="Migrated Oracle ACL",
         raw_acl=oracle_acl,
-        target=m.Ldif.AclTarget(
-            target_dn="dc=example,dc=com", attributes=["cn", "sn"]
-        ),
+        target=m.Ldif.AclTarget(target_dn="dc=example,dc=com", attributes=["cn", "sn"]),
         subject=m.Ldif.AclSubject(subject_type="group", subject_value="cn=users"),
         permissions=m.Ldif.AclPermissions(read=True),
     )
@@ -330,9 +324,7 @@ from flext_ldap import m
 restricted_acl = m.Ldif.Acl(
     name="Time and IP restricted access",
     raw_acl="access to attrs=userPassword by self write time>=09:00",
-    target=m.Ldif.AclTarget(
-        target_dn="dc=example,dc=com", attributes=["userPassword"]
-    ),
+    target=m.Ldif.AclTarget(target_dn="dc=example,dc=com", attributes=["userPassword"]),
     subject=m.Ldif.AclSubject(subject_type="self", subject_value="self"),
     permissions=m.Ldif.AclPermissions(self_write=True),
 )
