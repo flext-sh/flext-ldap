@@ -175,6 +175,19 @@ class FlextLdapModelsFlextLdap:
                 str | None,
                 m.Field(description="Bind DN the server answered for"),
             ] = None
+            self_readable: Annotated[
+                bool | None,
+                m.Field(
+                    description=(
+                        "Whether the account can read its own entry; None when not "
+                        "asked, not accepted or the read was cut"
+                    ),
+                ),
+            ] = None
+            self_read_error: Annotated[
+                str | None,
+                m.Field(description="Why an asked own-entry read got no answer"),
+            ] = None
 
         class NormalizedConfig(m.BaseModel):
             """Configuration for normalized SearchOptions factory."""

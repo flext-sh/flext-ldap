@@ -39,6 +39,7 @@ class TestsFlextLdapBindAccount:
         *,
         reply: bytes | None,
         close_on_accept: bool = False,
+        search_replies: Sequence[bytes] = (),
     ) -> Generator[tuple[int, Sequence[bytes]]]:
         """Serve one loopback connection and record what the client sent.
 
@@ -71,14 +72,18 @@ class TestsFlextLdapBindAccount:
                         message := TestsFlextLdapBindAccount._take_message(buffer)
                     ) is not None:
                         buffer = buffer[len(message) :]
-                        is_bind = (
-                            message[
-                                TestsFlextLdapBindAccount._operation_offset(
-                                    message,
+                        operation = message[
+                            TestsFlextLdapBindAccount._operation_offset(message)
+                        ]
+                        is_bind = operation == tests.c.Tests.BIND_REQUEST_TAG
+                        if operation == tests.c.Tests.SEARCH_REQUEST_TAG:
+                            for search_reply in search_replies:
+                                connection.sendall(
+                                    TestsFlextLdapBindAccount._with_message_id(
+                                        search_reply,
+                                        TestsFlextLdapBindAccount._message_id(message),
+                                    ),
                                 )
-                            ]
-                            == tests.c.Tests.BIND_REQUEST_TAG
-                        )
                         if reply is not None and is_bind and not answered:
                             answered = True
                             connection.sendall(
@@ -222,6 +227,106 @@ class TestsFlextLdapBindAccount:
         tests.u.Tests.that(
             result.value.description,
             eq=tests.c.Tests.BIND_DESCRIPTION_INVALID_CREDENTIALS,
+        )
+
+    def test_read_self_reports_a_readable_own_entry(self) -> None:
+        """An asked own-entry read that returns the entry is reported."""
+        with self._peer(
+            reply=tests.c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=(
+                tests.c.Tests.SEARCH_RESPONSE_ENTRY,
+                tests.c.Tests.SEARCH_RESPONSE_DONE,
+            ),
+        ) as (port, _):
+            answer = tests.ldap.bind_account(self._config(port), read_self=True).value
+
+        tests.u.Tests.that(answer.accepted, eq=True)
+        tests.u.Tests.that(answer.self_readable, eq=True)
+        tests.u.Tests.that(answer.self_read_error, none=True)
+
+    def test_read_self_cut_keeps_the_accepted_bind(self) -> None:
+        """A silent own-entry read is reported; the bind stays accepted."""
+        with self._peer(reply=tests.c.Tests.BIND_RESPONSE_SUCCESS) as (port, _):
+            answer = tests.ldap.bind_account(self._config(port), read_self=True).value
+
+        tests.u.Tests.that(answer.accepted, eq=True)
+        tests.u.Tests.that(answer.self_readable, none=True)
+        tests.u.Tests.that(answer.self_read_error, none=False)
+
+    @pytest.mark.parametrize(
+        ("done", "code"),
+        [
+            (tests.c.Tests.SEARCH_RESPONSE_BUSY, "51"),
+            (tests.c.Tests.SEARCH_RESPONSE_REFERRAL, "10"),
+        ],
+    )
+    def test_read_self_without_a_verdict_names_the_code(
+        self, done: bytes, code: str
+    ) -> None:
+        """A read the server did not perform gives no verdict and follows nothing."""
+        with self._peer(
+            reply=tests.c.Tests.BIND_RESPONSE_SUCCESS, search_replies=(done,)
+        ) as (port, _):
+            answer = tests.ldap.bind_account(self._config(port), read_self=True).value
+
+        tests.u.Tests.that(answer.self_readable, none=True)
+        tests.u.Tests.that(str(answer.self_read_error).startswith(code), eq=True)
+
+    def test_lookup_dn_failed_search_fails_even_with_an_entry(self) -> None:
+        """A partial answer of a failed search is not a match."""
+        with self._peer(
+            reply=tests.c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=(
+                tests.c.Tests.SEARCH_RESPONSE_ENTRY,
+                tests.c.Tests.SEARCH_RESPONSE_BUSY,
+            ),
+        ) as (port, received):
+            result = tests.ldap.lookup_dn(
+                self._config(port),
+                base_dn="dc=example,dc=com",
+                attribute="uid",
+                value="a*)",
+            )
+
+        tests.u.Tests.that(result.failure, eq=True)
+        sent = b"".join(received)
+        tests.u.Tests.that(tests.c.Tests.BIND_USER_PASSWORD.encode() in sent, eq=False)
+
+    def test_lookup_dn_returns_the_found_dn(self) -> None:
+        """An anonymous lookup returns the DNs the server answered."""
+        with self._peer(
+            reply=tests.c.Tests.BIND_RESPONSE_SUCCESS,
+            search_replies=(
+                tests.c.Tests.SEARCH_RESPONSE_ENTRY,
+                tests.c.Tests.SEARCH_RESPONSE_DONE,
+            ),
+        ) as (port, _):
+            found = tests.ldap.lookup_dn(
+                self._config(port),
+                base_dn="dc=example,dc=com",
+                attribute="uid",
+                value="a",
+            ).value
+
+        tests.u.Tests.that(list(found), eq=[tests.c.Tests.SEARCH_FOUND_DN])
+
+    def test_lookup_dn_refused_anonymous_bind_fails(self) -> None:
+        """A refused anonymous bind is a failure naming the LDAP code."""
+        with self._peer(reply=tests.c.Tests.BIND_RESPONSE_INVALID_CREDENTIALS) as (
+            port,
+            _,
+        ):
+            result = tests.ldap.lookup_dn(
+                self._config(port),
+                base_dn="dc=example,dc=com",
+                attribute="uid",
+                value="a",
+            )
+
+        tests.u.Tests.that(result.failure, eq=True)
+        tests.u.Tests.that(
+            str(tests.c.Tests.BIND_CODE_INVALID_CREDENTIALS) in str(result.error),
+            eq=True,
         )
 
     def test_peer_disconnect_is_typed_with_native_cause(self) -> None:

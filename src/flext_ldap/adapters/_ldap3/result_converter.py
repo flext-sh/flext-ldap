@@ -55,7 +55,7 @@ class FlextLdapLdap3ResultConverter(FlextLdapLdap3ResultExtract):
         """
         results: MutableSequence[tuple[str, Mapping[str, Sequence[str]]]] = []
         for record in response:
-            if record.get("type") != "searchResEntry":
+            if record.get("type") != flext_ldap.c.Ldap.SEARCH_ENTRY_TYPE:
                 continue
             dn, attributes = record.get("dn"), record.get("attributes")
             if not isinstance(dn, str) or not isinstance(attributes, Mapping):
