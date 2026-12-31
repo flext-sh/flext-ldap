@@ -6,9 +6,11 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
 import pytest
 
-from tests import TestsFlextLdapSettings, c, u
+import tests
+from tests import TestsFlextLdapSettings, c
 
 pytestmark = pytest.mark.unit
 
@@ -31,14 +33,14 @@ class TestsFlextLdapConfig:
         """Verify defaults expose local insecure ldap."""
         cfg = TestsFlextLdapSettings()
 
-        u.Tests.that(cfg.Ldap.host, eq=c.LOCALHOST)
-        u.Tests.that(
+        tests.u.Tests.that(cfg.Ldap.host, eq=c.LOCALHOST)
+        tests.u.Tests.that(
             cfg.Ldap.port,
             gte=c.Tests.CONFIG_PORT_MIN,
             lte=c.Tests.CONFIG_PORT_MAX,
         )
-        u.Tests.that(cfg.Ldap.use_ssl, eq=False)
-        u.Tests.that(cfg.Ldap.use_tls, eq=False)
+        tests.u.Tests.that(cfg.Ldap.use_ssl, eq=False)
+        tests.u.Tests.that(cfg.Ldap.use_tls, eq=False)
 
     # ── Custom initialization ──────────────────────────────────────────
 
@@ -55,11 +57,11 @@ class TestsFlextLdapConfig:
             ),
         )
 
-        u.Tests.that(cfg.Ldap.host, eq=c.Tests.CONFIG_EXAMPLE_HOST)
-        u.Tests.that(cfg.Ldap.port, eq=c.Tests.CONFIG_LDAPS_PORT)
-        u.Tests.that(cfg.Ldap.use_ssl, eq=True)
-        u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.BIND_ADMIN_DN)
-        u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.BIND_ADMIN_PASSWORD)
+        tests.u.Tests.that(cfg.Ldap.host, eq=c.Tests.CONFIG_EXAMPLE_HOST)
+        tests.u.Tests.that(cfg.Ldap.port, eq=c.Tests.CONFIG_LDAPS_PORT)
+        tests.u.Tests.that(cfg.Ldap.use_ssl, eq=True)
+        tests.u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.BIND_ADMIN_DN)
+        tests.u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.BIND_ADMIN_PASSWORD)
 
     # ── Port validation (accepts in-range) ─────────────────────────────
 
@@ -67,7 +69,7 @@ class TestsFlextLdapConfig:
     @staticmethod
     def test_in_range_port_is_accepted(port: int) -> None:
         """Verify in range port is accepted."""
-        u.Tests.that(
+        tests.u.Tests.that(
             TestsFlextLdapSettings(Ldap=_LdapSettings(port=port)).Ldap.port,
             eq=port,
         )
@@ -78,7 +80,7 @@ class TestsFlextLdapConfig:
     @staticmethod
     def test_out_of_range_port_is_rejected(port: int) -> None:
         """Verify out of range port is rejected."""
-        with u.Tests.raises(c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
             TestsFlextLdapSettings(Ldap=_LdapSettings(port=port))
 
     # ── Host values ────────────────────────────────────────────────────
@@ -87,7 +89,7 @@ class TestsFlextLdapConfig:
     @staticmethod
     def test_host_is_stored_verbatim(host: str) -> None:
         """Verify host is stored verbatim."""
-        u.Tests.that(
+        tests.u.Tests.that(
             TestsFlextLdapSettings(Ldap=_LdapSettings(host=host)).Ldap.host,
             eq=host,
         )
@@ -100,8 +102,8 @@ class TestsFlextLdapConfig:
         """Verify ssl and tls flags are independent."""
         cfg = TestsFlextLdapSettings(Ldap=_LdapSettings(use_ssl=ssl, use_tls=tls))
 
-        u.Tests.that(cfg.Ldap.use_ssl, eq=ssl)
-        u.Tests.that(cfg.Ldap.use_tls, eq=tls)
+        tests.u.Tests.that(cfg.Ldap.use_ssl, eq=ssl)
+        tests.u.Tests.that(cfg.Ldap.use_tls, eq=tls)
 
     # ── Bind credentials ───────────────────────────────────────────────
 
@@ -115,8 +117,8 @@ class TestsFlextLdapConfig:
             ),
         )
 
-        u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.BIND_ADMIN_DN)
-        u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.BIND_ADMIN_PASSWORD)
+        tests.u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.BIND_ADMIN_DN)
+        tests.u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.BIND_ADMIN_PASSWORD)
 
     @staticmethod
     def test_empty_bind_credentials_are_preserved() -> None:
@@ -128,8 +130,8 @@ class TestsFlextLdapConfig:
             ),
         )
 
-        u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.STRING_EMPTY)
-        u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.STRING_EMPTY)
+        tests.u.Tests.that(cfg.Ldap.bind_dn, eq=c.Tests.STRING_EMPTY)
+        tests.u.Tests.that(cfg.Ldap.bind_password, eq=c.Tests.STRING_EMPTY)
 
     # ── Serialization contract ─────────────────────────────────────────
 
@@ -144,37 +146,37 @@ class TestsFlextLdapConfig:
             ),
         ).model_dump()["Ldap"]
 
-        u.Tests.that(
+        tests.u.Tests.that(
             ldap_dump[c.Tests.FIELD_HOST],
             eq=c.Tests.CONFIG_EXAMPLE_HOST,
         )
-        u.Tests.that(
+        tests.u.Tests.that(
             ldap_dump[c.Tests.FIELD_PORT],
             eq=c.Tests.CONFIG_LDAPS_PORT,
         )
-        u.Tests.that(ldap_dump["use_ssl"], eq=True)
+        tests.u.Tests.that(ldap_dump["use_ssl"], eq=True)
 
     @staticmethod
     def test_default_model_dump_exposes_bind_fields() -> None:
         """Verify default model dump exposes bind fields."""
         ldap_dump = TestsFlextLdapSettings().model_dump()["Ldap"]
 
-        u.Tests.that(
+        tests.u.Tests.that(
             ldap_dump,
             keys=[c.Tests.FIELD_BIND_DN, c.Tests.FIELD_BIND_PASSWORD],
         )
-        u.Tests.that(ldap_dump, lacks_keys=[c.Tests.FIELD_BASE_DN])
+        tests.u.Tests.that(ldap_dump, lacks_keys=[c.Tests.FIELD_BASE_DN])
 
     @staticmethod
     def test_json_schema_advertises_ldap_section() -> None:
         """Verify json schema advertises ldap section."""
         schema = TestsFlextLdapSettings.model_json_schema()
 
-        u.Tests.that(
+        tests.u.Tests.that(
             schema,
             keys=[c.Tests.FIELD_PROPERTIES, c.Tests.FIELD_TYPE],
         )
-        u.Tests.that(dict(schema[c.Tests.FIELD_PROPERTIES]), keys=["Ldap"])
+        tests.u.Tests.that(dict(schema[c.Tests.FIELD_PROPERTIES]), keys=["Ldap"])
 
     # ── Construction isolation (observable contract) ───────────────────
 
@@ -195,14 +197,14 @@ class TestsFlextLdapConfig:
             ),
         )
 
-        u.Tests.that(first.Ldap.host, eq=c.Tests.CONFIG_FIRST_HOST)
-        u.Tests.that(second.Ldap.host, eq=c.Tests.CONFIG_SECOND_HOST)
-        u.Tests.that(second.Ldap.port, eq=c.Tests.CONFIG_LDAPS_PORT)
-        u.Tests.that(
+        tests.u.Tests.that(first.Ldap.host, eq=c.Tests.CONFIG_FIRST_HOST)
+        tests.u.Tests.that(second.Ldap.host, eq=c.Tests.CONFIG_SECOND_HOST)
+        tests.u.Tests.that(second.Ldap.port, eq=c.Tests.CONFIG_LDAPS_PORT)
+        tests.u.Tests.that(
             TestsFlextLdapSettings.fetch_global(),
             is_=TestsFlextLdapSettings,
         )
-        u.Tests.that(first is TestsFlextLdapSettings.fetch_global(), eq=False)
+        tests.u.Tests.that(first is TestsFlextLdapSettings.fetch_global(), eq=False)
 
     # ── Clone semantics ────────────────────────────────────────────────
 
@@ -218,5 +220,7 @@ class TestsFlextLdapConfig:
 
         copied = original.clone()
 
-        u.Tests.that(copied, is_=TestsFlextLdapSettings, none=False)
-        u.Tests.that(copied.model_dump()["Ldap"], eq=original.model_dump()["Ldap"])
+        tests.u.Tests.that(copied, is_=TestsFlextLdapSettings, none=False)
+        tests.u.Tests.that(
+            copied.model_dump()["Ldap"], eq=original.model_dump()["Ldap"]
+        )

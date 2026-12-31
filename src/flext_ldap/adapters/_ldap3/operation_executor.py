@@ -11,12 +11,9 @@ from typing import TYPE_CHECKING
 
 from flext_ldif import r
 
-from flext_ldap.adapters._ldap3 import FlextLdapLdap3Wrappers
-from flext_ldap.constants import c
-from flext_ldap.models import m
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
-from flext_ldap.utilities import u
+import flext_ldap
+from flext_ldap import c, m, p, t
+from flext_ldap.adapters import _ldap3
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -63,7 +60,7 @@ class FlextLdapLdap3OperationExecutor:
     ) -> p.Result[p.Ldap.OperationResult]:
         failure_prefix = c.Ldap.OPERATION_FAILURE_PREFIXES[operation_type]
         try:
-            _, result_payload = FlextLdapLdap3Wrappers.response(
+            _, result_payload = _ldap3.FlextLdapLdap3Wrappers.response(
                 connection, wrapper_call()
             )
         except c.EXC_BROAD_IO_TYPE as exc:
@@ -125,7 +122,9 @@ class FlextLdapLdap3OperationExecutor:
         return FlextLdapLdap3OperationExecutor._execute(
             connection,
             c.Ldap.OperationType.ADD,
-            lambda: FlextLdapLdap3Wrappers.add(connection, dn_str, None, attrs_dict),
+            lambda: (_ldap3.FlextLdapLdap3Wrappers).add(
+                connection, dn_str, None, attrs_dict
+            ),
         )
 
     @staticmethod
@@ -139,11 +138,11 @@ class FlextLdapLdap3OperationExecutor:
             The resulting ``p.Result[p.Ldap.OperationResult]``.
 
         """
-        dn_str = u.Ldif.resolve_dn_value(dn)
+        dn_str = flext_ldap.u.Ldif.resolve_dn_value(dn)
         return FlextLdapLdap3OperationExecutor._execute(
             connection,
             c.Ldap.OperationType.DELETE,
-            lambda: FlextLdapLdap3Wrappers.delete(connection, dn_str),
+            lambda: _ldap3.FlextLdapLdap3Wrappers.delete(connection, dn_str),
         )
 
     @staticmethod
@@ -158,11 +157,11 @@ class FlextLdapLdap3OperationExecutor:
             The resulting ``p.Result[p.Ldap.OperationResult]``.
 
         """
-        dn_str = u.Ldif.resolve_dn_value(dn)
+        dn_str = flext_ldap.u.Ldif.resolve_dn_value(dn)
         return FlextLdapLdap3OperationExecutor._execute(
             connection,
             c.Ldap.OperationType.MODIFY,
-            lambda: FlextLdapLdap3Wrappers.modify(connection, dn_str, changes),
+            lambda: _ldap3.FlextLdapLdap3Wrappers.modify(connection, dn_str, changes),
         )
 
 

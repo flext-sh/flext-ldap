@@ -29,7 +29,23 @@ class FlextLdapConfig(FlextConfig):
     ] = FlextLdapModelsConfigNamespace.ConfigNamespace()
 
 
-config: FlextLdapConfig = FlextLdapConfig.fetch_global()
-"""Pre-instantiated frozen config singleton — ``from flext_ldap import config``."""
+config: FlextLdapConfig
+"""The process-wide frozen config singleton; resolved on first read."""
+
+
+def __getattr__(name: str) -> FlextLdapConfig:
+    """Resolve the config singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "config":
+        return FlextLdapConfig.fetch_global()
+    raise AttributeError(name)
+
 
 __all__: list[str] = ["FlextLdapConfig", "config"]

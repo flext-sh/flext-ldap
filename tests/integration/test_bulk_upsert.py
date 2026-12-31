@@ -12,7 +12,8 @@ from uuid import uuid4
 
 import pytest
 
-from tests import FlextLdap, c, m, p, t, tm, u
+import tests
+from tests import c, m, p, t
 
 pytestmark = [pytest.mark.integration, pytest.mark.docker]
 
@@ -73,9 +74,9 @@ def _connected(
         msg = "The LDAP service fixture must publish a string base DN"
         raise TypeError(msg)
     root = f"ou={name},{base_dn}"
-    with FlextLdap() as client:
-        tm.ok(client.connect(u.Tests.create_connection_config(config)))
-        tm.ok(
+    with tests.FlextLdap() as client:
+        tests.tm.ok(client.connect(tests.u.Tests.create_connection_config(config)))
+        tests.tm.ok(
             client.add(
                 m.Ldif.Entry(
                     dn=m.Ldif.DN(value=root),
@@ -91,7 +92,7 @@ def _connected(
         try:
             yield client, root
         finally:
-            tm.ok(client.delete_subtree(root))
+            tests.tm.ok(client.delete_subtree(root))
 
 
 class TestsFlextLdapBulkIntegration:
@@ -106,34 +107,40 @@ class TestsFlextLdapBulkIntegration:
             stored = _person(f"uid=stored,{root}", "stored", cn="Before")
             changed = _person(stored.dn_str, "stored", cn="After")
             added = _person(f"uid=added,{root}", "added")
-            tm.ok(client.add(stored))
-            baseline = tm.ok(client.find_entry(stored.dn_str, attributes=["*", "+"]))
+            tests.tm.ok(client.add(stored))
+            baseline = tests.tm.ok(
+                client.find_entry(stored.dn_str, attributes=["*", "+"])
+            )
             batch = [stored, changed, added]
-            plan = tm.ok(client.plan_upsert(batch))
-            tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 1, 1))
-            tm.that(plan.added_dns, eq=(added.dn_str,))
-            tm.that(plan.modified_dns, eq=(stored.dn_str,))
-            tm.that(
+            plan = tests.tm.ok(client.plan_upsert(batch))
+            tests.tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 1, 1))
+            tests.tm.that(plan.added_dns, eq=(added.dn_str,))
+            tests.tm.that(plan.modified_dns, eq=(stored.dn_str,))
+            tests.tm.that(
                 [value.entry.dn_str for value in plan.operations],
                 eq=[value.dn_str for value in batch],
             )
-            tm.that(plan.operations[2].observed_entry, eq=None)
-            tm.that(plan.operations[2].changes, eq={})
-            tm.that(
+            tests.tm.that(plan.operations[2].observed_entry, eq=None)
+            tests.tm.that(plan.operations[2].changes, eq={})
+            tests.tm.that(
                 plan.operations[1].changes,
                 eq={"cn": [(c.Ldap.ModifyOperation.REPLACE, ["After"])]},
             )
-            before = tm.ok(client.find_entry(stored.dn_str, attributes=["cn"]))
-            tm.that(before.entries[0].attributes_dict["cn"], eq=["Before"])
-            observed = tm.ok(client.find_entry(stored.dn_str, attributes=["*", "+"]))
-            tm.that(
+            before = tests.tm.ok(client.find_entry(stored.dn_str, attributes=["cn"]))
+            tests.tm.that(before.entries[0].attributes_dict["cn"], eq=["Before"])
+            observed = tests.tm.ok(
+                client.find_entry(stored.dn_str, attributes=["*", "+"])
+            )
+            tests.tm.that(
                 observed.entries[0].attributes_dict,
                 eq=baseline.entries[0].attributes_dict,
             )
-            applied = tm.ok(client.batch_upsert(batch, stop_on_error=True))
-            tm.that((applied.synced, applied.skipped, applied.failed), eq=(2, 1, 0))
-            again = tm.ok(client.plan_upsert([changed, added]))
-            tm.that((again.adds, again.modifies, again.unchanged), eq=(0, 0, 2))
+            applied = tests.tm.ok(client.batch_upsert(batch, stop_on_error=True))
+            tests.tm.that(
+                (applied.synced, applied.skipped, applied.failed), eq=(2, 1, 0)
+            )
+            again = tests.tm.ok(client.plan_upsert([changed, added]))
+            tests.tm.that((again.adds, again.modifies, again.unchanged), eq=(0, 0, 2))
 
     @staticmethod
     def test_pipelined_reads_keep_presence_absence_and_order(
@@ -147,34 +154,36 @@ class TestsFlextLdapBulkIntegration:
                 for i in range(count)
             ]
             for entry in batch[::2]:
-                tm.ok(client.add(entry))
+                tests.tm.ok(client.add(entry))
             absent = {entry.dn_str for entry in batch[1::2]}
-            outcomes = tm.ok(
+            outcomes = tests.tm.ok(
                 client.search_many([
                     m.Ldap.SearchOptions.base_scope(entry.dn_str) for entry in batch
                 ])
             )
-            tm.that(outcomes, length=count)
+            tests.tm.that(outcomes, length=count)
             for index, (entry, found) in enumerate(zip(batch, outcomes, strict=True)):
                 if index % 2:
-                    tm.fail(found)
-                    tm.ok(client.no_such_object_error(str(found.error)))
+                    tests.tm.fail(found)
+                    tests.tm.ok(client.no_such_object_error(str(found.error)))
                     continue
-                result = tm.ok(found)
-                tm.that([value.dn_str for value in result.entries], eq=[entry.dn_str])
-                tm.that(result.entries[0].attributes_dict["cn"], eq=["Stored"])
+                result = tests.tm.ok(found)
+                tests.tm.that(
+                    [value.dn_str for value in result.entries], eq=[entry.dn_str]
+                )
+                tests.tm.that(result.entries[0].attributes_dict["cn"], eq=["Stored"])
             for selection, counts in (
                 (batch[::2], (0, 0, count // 2 + 1)),
                 (batch[1::2], (count // 2, 0, 0)),
                 (batch, (count // 2, 0, count // 2 + 1)),
             ):
-                plan = tm.ok(client.plan_upsert(selection))
-                tm.that((plan.adds, plan.modifies, plan.unchanged), eq=counts)
-                tm.that(
+                plan = tests.tm.ok(client.plan_upsert(selection))
+                tests.tm.that((plan.adds, plan.modifies, plan.unchanged), eq=counts)
+                tests.tm.that(
                     [value.entry.dn_str for value in plan.operations],
                     eq=[value.dn_str for value in selection],
                 )
-                tm.that(
+                tests.tm.that(
                     [value.observed_entry is None for value in plan.operations],
                     eq=[value.dn_str in absent for value in selection],
                 )
@@ -186,29 +195,37 @@ class TestsFlextLdapBulkIntegration:
         """A later replace sees the preceding write, not its original snapshot."""
         with _connected(ldap_container) as (client, root):
             person = _person(f"uid=waves,{root}", "waves", description="Start")
-            tm.ok(client.add(person))
+            tests.tm.ok(client.add(person))
             values_by_wave: list[list[str]] = [["Middle"], ["Middle"], ["Final"], []]
             batch = [
                 _replace(person.dn_str, "description", values)
                 for values in values_by_wave
             ]
-            plan = tm.ok(client.plan_upsert(batch))
-            tm.that((plan.modifies, plan.unchanged), eq=(3, 1))
+            plan = tests.tm.ok(client.plan_upsert(batch))
+            tests.tm.that((plan.modifies, plan.unchanged), eq=(3, 1))
             observations = [
                 value.observed_entry.attributes_dict.get("description")
                 if value.observed_entry is not None
                 else None
                 for value in plan.operations
             ]
-            tm.that(observations, eq=[["Start"], ["Middle"], ["Middle"], ["Final"]])
-            tm.that(plan.operations[0].observation_is_projected, eq=False)
-            tm.that(plan.operations[2].observation_is_projected, eq=True)
-            before = tm.ok(client.find_entry(person.dn_str, attributes=["description"]))
-            tm.that(before.entries[0].attributes_dict["description"], eq=["Start"])
-            applied = tm.ok(client.batch_upsert(batch, stop_on_error=True))
-            tm.that((applied.synced, applied.skipped), eq=(3, 1))
-            after = tm.ok(client.find_entry(person.dn_str, attributes=["description"]))
-            tm.fail(bool(after.entries[0].attributes_dict.get("description")))
+            tests.tm.that(
+                observations, eq=[["Start"], ["Middle"], ["Middle"], ["Final"]]
+            )
+            tests.tm.that(plan.operations[0].observation_is_projected, eq=False)
+            tests.tm.that(plan.operations[2].observation_is_projected, eq=True)
+            before = tests.tm.ok(
+                client.find_entry(person.dn_str, attributes=["description"])
+            )
+            tests.tm.that(
+                before.entries[0].attributes_dict["description"], eq=["Start"]
+            )
+            applied = tests.tm.ok(client.batch_upsert(batch, stop_on_error=True))
+            tests.tm.that((applied.synced, applied.skipped), eq=(3, 1))
+            after = tests.tm.ok(
+                client.find_entry(person.dn_str, attributes=["description"])
+            )
+            tests.tm.fail(bool(after.entries[0].attributes_dict.get("description")))
 
     @staticmethod
     def test_native_add_and_delete_values_match_apply(
@@ -217,7 +234,7 @@ class TestsFlextLdapBulkIntegration:
         """Expose exact native value operations without writing during planning."""
         with _connected(ldap_container) as (client, root):
             person = _person(f"uid=values,{root}", "values", description="First")
-            tm.ok(client.add(person))
+            tests.tm.ok(client.add(person))
             batch = [
                 _replace(
                     person.dn_str,
@@ -233,8 +250,8 @@ class TestsFlextLdapBulkIntegration:
                 ),
                 _replace(person.dn_str, "description", ["Second"]),
             ]
-            plan = tm.ok(client.plan_upsert(batch))
-            tm.that(
+            plan = tests.tm.ok(client.plan_upsert(batch))
+            tests.tm.that(
                 [value.changes for value in plan.operations],
                 eq=[
                     {"description": [(c.Ldap.ModifyOperation.ADD, ["Second"])]},
@@ -242,14 +259,22 @@ class TestsFlextLdapBulkIntegration:
                     {},
                 ],
             )
-            before = tm.ok(client.find_entry(person.dn_str, attributes=["description"]))
-            tm.that(before.entries[0].attributes_dict["description"], eq=["First"])
-            applied = tm.ok(client.batch_upsert(batch, stop_on_error=True))
-            tm.that(
+            before = tests.tm.ok(
+                client.find_entry(person.dn_str, attributes=["description"])
+            )
+            tests.tm.that(
+                before.entries[0].attributes_dict["description"], eq=["First"]
+            )
+            applied = tests.tm.ok(client.batch_upsert(batch, stop_on_error=True))
+            tests.tm.that(
                 (applied.synced, applied.skipped), eq=(plan.modifies, plan.unchanged)
             )
-            after = tm.ok(client.find_entry(person.dn_str, attributes=["description"]))
-            tm.that(after.entries[0].attributes_dict["description"], eq=["Second"])
+            after = tests.tm.ok(
+                client.find_entry(person.dn_str, attributes=["description"])
+            )
+            tests.tm.that(
+                after.entries[0].attributes_dict["description"], eq=["Second"]
+            )
 
     @staticmethod
     def test_multivalued_escaped_rdns_and_missing_parent(
@@ -262,11 +287,11 @@ class TestsFlextLdapBulkIntegration:
                 "multi",
                 cn="Comma, Plus+ Name",
             )
-            tm.ok(client.add(person))
+            tests.tm.ok(client.add(person))
             extra = _person(f"cn=unrelated,{root}", "multi", cn="unrelated")
             extra_attrs = dict(extra.attributes_dict)
             extra_attrs["cn"] = ["unrelated", "Comma, Plus+ Name"]
-            tm.ok(
+            tests.tm.ok(
                 client.add(
                     extra.model_copy(
                         update={"attributes": m.Ldif.Attributes(attributes=extra_attrs)}
@@ -279,16 +304,16 @@ class TestsFlextLdapBulkIntegration:
                 }
             )
             absent = _person(f"uid=absent,{root}", "absent")
-            plan = tm.ok(client.plan_upsert([alternate, absent]))
-            tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 0, 1))
+            plan = tests.tm.ok(client.plan_upsert([alternate, absent]))
+            tests.tm.that((plan.adds, plan.modifies, plan.unchanged), eq=(1, 0, 1))
             missing_parent = f"ou=missing,{root}"
-            missing = tm.ok(
+            missing = tests.tm.ok(
                 client.plan_upsert([
                     _person(f"uid=one,{missing_parent}", "one"),
                     _person(f"uid=two,{missing_parent}", "two"),
                 ])
             )
-            tm.that((missing.adds, missing.modifies), eq=(2, 0))
+            tests.tm.that((missing.adds, missing.modifies), eq=(2, 0))
 
     @staticmethod
     def test_native_usage_separates_operational_and_new_user_attributes(
@@ -297,10 +322,12 @@ class TestsFlextLdapBulkIntegration:
         """Projection preserves operational fields outside the user view."""
         with _connected(ldap_container) as (client, root):
             person = _person(f"uid=usage,{root}", "usage")
-            tm.ok(client.add(person))
-            tm.fail(tm.ok(client.is_user_attribute("entryUUID")))
-            tm.ok(tm.ok(client.is_user_attribute("description")))
-            original = tm.ok(client.find_entry(person.dn_str, attributes=["entryUUID"]))
+            tests.tm.ok(client.add(person))
+            tests.tm.fail(tests.tm.ok(client.is_user_attribute("entryUUID")))
+            tests.tm.ok(tests.tm.ok(client.is_user_attribute("description")))
+            original = tests.tm.ok(
+                client.find_entry(person.dn_str, attributes=["entryUUID"])
+            )
             original_uuid = list(original.entries[0].attributes_dict["entryUUID"])
             batch = [
                 _replace(person.dn_str, "entryUUID", [str(uuid4())]),
@@ -308,15 +335,17 @@ class TestsFlextLdapBulkIntegration:
                 _person(person.dn_str, "usage", description="Declared only"),
                 person,
             ]
-            plan = tm.ok(client.plan_upsert(batch))
-            tm.that((plan.modifies, plan.unchanged), eq=(3, 1))
-            unchanged = tm.ok(
+            plan = tests.tm.ok(client.plan_upsert(batch))
+            tests.tm.that((plan.modifies, plan.unchanged), eq=(3, 1))
+            unchanged = tests.tm.ok(
                 client.find_entry(
                     person.dn_str, attributes=["entryUUID", "description"]
                 )
             )
-            tm.that(unchanged.entries[0].attributes_dict["entryUUID"], eq=original_uuid)
-            tm.fail(bool(unchanged.entries[0].attributes_dict.get("description")))
+            tests.tm.that(
+                unchanged.entries[0].attributes_dict["entryUUID"], eq=original_uuid
+            )
+            tests.tm.fail(bool(unchanged.entries[0].attributes_dict.get("description")))
 
     @staticmethod
     def test_first_write_error_stops_without_positive_batch_result(
@@ -333,6 +362,8 @@ class TestsFlextLdapBulkIntegration:
             )
             last = _person(f"uid=last,{root}", "last")
             result = client.batch_upsert([first, bad, last], stop_on_error=True)
-            tm.fail(result)
-            tm.that(tm.ok(client.find_entry(first.dn_str)).entries, length=1)
-            tm.that(tm.ok(client.find_entry(last.dn_str)).entries, length=0)
+            tests.tm.fail(result)
+            tests.tm.that(
+                tests.tm.ok(client.find_entry(first.dn_str)).entries, length=1
+            )
+            tests.tm.that(tests.tm.ok(client.find_entry(last.dn_str)).entries, length=0)

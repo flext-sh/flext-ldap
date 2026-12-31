@@ -19,7 +19,8 @@ import pytest
 from flext_core import FlextSettings
 from flext_tests import FlextTestsSettings
 
-from tests import c, m, tm
+import tests
+from tests import m
 
 pytestmark = pytest.mark.unit
 
@@ -34,16 +35,16 @@ class TestsFlextLdapBase:
         """Verify execute success reports success."""
         result = m.Tests.SuccessService().execute()
 
-        tm.ok(result)
-        tm.fail(result.failure)
+        tests.tm.ok(result)
+        tests.tm.fail(result.failure)
 
     @staticmethod
     def test_execute_success_carries_true_value() -> None:
         """Verify execute success carries true value."""
         result = m.Tests.SuccessService().execute()
 
-        tm.ok(result.unwrap())
-        tm.that(result.error, none=True)
+        tests.tm.ok(result.unwrap())
+        tests.tm.that(result.error, none=True)
 
     # ── execute(): failure outcome ─────────────────────────────────────
 
@@ -52,15 +53,15 @@ class TestsFlextLdapBase:
         """Verify execute failure reports failure."""
         result = m.Tests.FailService().execute()
 
-        tm.fail(result)
-        tm.fail(result)
+        tests.tm.fail(result)
+        tests.tm.fail(result)
 
     @staticmethod
     def test_execute_failure_exposes_declared_error_message() -> None:
         """Verify execute failure exposes declared error message."""
         result = m.Tests.FailService().execute()
 
-        tm.that(result.error, eq=c.Tests.BASE_FAIL_ERROR_MESSAGE)
+        tests.tm.that(result.error, eq=tests.c.Tests.BASE_FAIL_ERROR_MESSAGE)
 
     # ── r[T] combinator laws on the returned result ────────────────────
 
@@ -69,24 +70,24 @@ class TestsFlextLdapBase:
         """Verify map transforms success value only."""
         mapped = m.Tests.SuccessService().execute().map(not_)
 
-        tm.ok(mapped)
-        tm.fail(mapped.unwrap())
+        tests.tm.ok(mapped)
+        tests.tm.fail(mapped.unwrap())
 
     @staticmethod
     def test_map_does_not_run_on_failure() -> None:
         """Verify map does not run on failure."""
         mapped = m.Tests.FailService().execute().map(not_)
 
-        tm.fail(mapped)
-        tm.that(mapped.error, eq=c.Tests.BASE_FAIL_ERROR_MESSAGE)
+        tests.tm.fail(mapped)
+        tests.tm.that(mapped.error, eq=tests.c.Tests.BASE_FAIL_ERROR_MESSAGE)
 
     @staticmethod
     def test_recover_replaces_failure_with_fallback_value() -> None:
         """Verify recover replaces failure with fallback value."""
         recovered = m.Tests.FailService().execute().recover(lambda _err: True)
 
-        tm.ok(recovered)
-        tm.ok(recovered.unwrap())
+        tests.tm.ok(recovered)
+        tests.tm.ok(recovered.unwrap())
 
     @pytest.mark.parametrize(
         ("service_factory", "fallback", "expected"),
@@ -103,7 +104,7 @@ class TestsFlextLdapBase:
         expected: bool,
     ) -> None:
         """Verify unwrap or returns value or fallback."""
-        tm.that(service_factory().execute().unwrap_or(fallback), eq=expected)
+        tests.tm.that(service_factory().execute().unwrap_or(fallback), eq=expected)
 
     # ── settings: isolation from the root singleton ────────────────────
 
@@ -115,9 +116,9 @@ class TestsFlextLdapBase:
         # commit.
         glob = FlextSettings.fetch_global()
 
-        tm.fail(cfg is glob)
-        tm.that(glob, is_=FlextSettings)
-        tm.that(cfg, is_=FlextTestsSettings)
+        tests.tm.fail(cfg is glob)
+        tests.tm.that(glob, is_=FlextSettings)
+        tests.tm.that(cfg, is_=FlextTestsSettings)
 
     # ── settings: composed MRO namespaces exposed publicly ─────────────
 
@@ -130,8 +131,8 @@ class TestsFlextLdapBase:
         """Verify fetch settings exposes mro namespace."""
         settings = m.Tests.SuccessService.fetch_settings()
 
-        tm.that(getattr(settings, namespace), is_=m.BaseModel)
-        tm.that(
+        tests.tm.that(getattr(settings, namespace), is_=m.BaseModel)
+        tests.tm.that(
             getattr(m.Tests.SuccessService().settings, namespace)
             is getattr(settings, namespace),
             eq=True,
@@ -142,7 +143,7 @@ class TestsFlextLdapBase:
         """Verify instance settings match fetch settings singleton."""
         instance = m.Tests.SuccessService()
 
-        tm.that(
+        tests.tm.that(
             instance.settings is m.Tests.SuccessService.fetch_settings(),
             eq=True,
         )
@@ -154,5 +155,5 @@ class TestsFlextLdapBase:
         """Verify distinct services resolve independently."""
         ok, bad = m.Tests.SuccessService(), m.Tests.FailService()
 
-        tm.ok(ok.execute())
-        tm.fail(bad.execute())
+        tests.tm.ok(ok.execute())
+        tests.tm.fail(bad.execute())

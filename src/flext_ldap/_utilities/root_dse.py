@@ -6,9 +6,13 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+import flext_ldap
 from flext_ldap._utilities import FlextLdapUtilitiesDetection
-from flext_ldap.constants import c
-from flext_ldap.typings import t
+
+if TYPE_CHECKING:
+    from flext_ldap import t
 
 
 class FlextLdapUtilitiesRootDse(FlextLdapUtilitiesDetection):
@@ -45,18 +49,18 @@ class FlextLdapUtilitiesRootDse(FlextLdapUtilitiesDetection):
         return cls.detect_server_type(
             vendor_name=cls.resolve_first_attribute_value(
                 root_dse_attrs,
-                c.Ldap.RootDseAttribute.VENDOR_NAME,
+                flext_ldap.c.Ldap.RootDseAttribute.VENDOR_NAME,
             ),
             vendor_version=cls.resolve_first_attribute_value(
                 root_dse_attrs,
-                c.Ldap.RootDseAttribute.VENDOR_VERSION,
+                flext_ldap.c.Ldap.RootDseAttribute.VENDOR_VERSION,
             ),
             naming_contexts=root_dse_attrs.get(
-                c.Ldap.RootDseAttribute.NAMING_CONTEXTS,
+                flext_ldap.c.Ldap.RootDseAttribute.NAMING_CONTEXTS,
                 [],
             ),
             supported_extensions=root_dse_attrs.get(
-                c.Ldap.RootDseAttribute.SUPPORTED_EXTENSIONS,
+                flext_ldap.c.Ldap.RootDseAttribute.SUPPORTED_EXTENSIONS,
                 [],
             ),
         )

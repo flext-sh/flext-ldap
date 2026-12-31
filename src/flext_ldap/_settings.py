@@ -16,17 +16,18 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from flext_core import m, t
+from flext_core import FlextSettingsConfig, m, t
 from flext_ldif import FlextLdifSettings
-from pydantic_settings import SettingsConfigDict
 
 
 class FlextLdapSettings(FlextLdifSettings):
     """LDAP runtime settings."""
 
-    model_config: ClassVar[t.SettingsConfigDict] = SettingsConfigDict(
-        env_prefix="FLEXT_LDAP_",
-        extra="ignore",
+    model_config: ClassVar[FlextSettingsConfig.SettingsConfigDict] = (
+        FlextSettingsConfig.SettingsConfigDict(
+            env_prefix="FLEXT_LDAP_",
+            extra="ignore",
+        )
     )
 
     class LdapSettings(m.BaseModel):
@@ -91,7 +92,23 @@ class FlextLdapSettings(FlextLdifSettings):
     )
 
 
-settings: FlextLdapSettings = FlextLdapSettings.fetch_global()
-"""Pre-instantiated project settings singleton — ``from flext_ldap import settings``."""
+settings: FlextLdapSettings
+"""The process-wide validated settings singleton; resolved on first read."""
+
+
+def __getattr__(name: str) -> FlextLdapSettings:
+    """Resolve the settings singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "settings":
+        return FlextLdapSettings.fetch_global()
+    raise AttributeError(name)
+
 
 __all__: list[str] = ["FlextLdapSettings", "settings"]

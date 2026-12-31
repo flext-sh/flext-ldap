@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from flext_ldap import FlextLdapSettings, settings
-from tests import ldap, tm
+import flext_ldap
+import tests
 
 pytestmark = pytest.mark.unit
 
@@ -20,6 +20,6 @@ class TestsFlextLdapServiceSettingsContract:
     @staticmethod
     def test_facade_settings_resolve_project_settings() -> None:
         """Verify the facade settings expose the project LDAP branch."""
-        resolved = tm.instance(ldap.settings, FlextLdapSettings)
-        tm.that(resolved.Ldap.host, eq=settings.Ldap.host)
-        tm.that(resolved.Ldap.port, eq=settings.Ldap.port)
+        resolved = tests.tm.instance(tests.ldap.settings, flext_ldap.FlextLdapSettings)
+        tests.tm.that(resolved.Ldap.host, eq=flext_ldap.settings.Ldap.host)
+        tests.tm.that(resolved.Ldap.port, eq=flext_ldap.settings.Ldap.port)

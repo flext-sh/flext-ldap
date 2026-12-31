@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import flext_infra
 import pytest
 
-from tests import c, ldap, m, t, u
+import tests
+from tests import c, t, u
 
 pytestmark = pytest.mark.unit
 
@@ -22,7 +24,7 @@ class TestsFlextLdapSync:
     def test_execute_reports_not_connected_failure() -> None:
         """Verify execute reports not connected failure."""
         # Arrange / Act
-        result = ldap.execute()
+        result = tests.ldap.execute()
         # Assert: placeholder mixin surfaces a failure, never a silent success
         error = u.Tests.fail(result)
         u.Tests.that(error, contains="Not connected")
@@ -34,7 +36,7 @@ class TestsFlextLdapSync:
     ) -> None:
         """Verify sync phase entries missing file fails with parse error."""
         # Arrange / Act
-        result = ldap.sync_phase_entries(
+        result = tests.ldap.sync_phase_entries(
             Path(c.Tests.SYNC_FACADE_MISSING_LDIF_PATH),
             phase,
         )
@@ -49,7 +51,7 @@ class TestsFlextLdapSync:
     ) -> None:
         """Verify sync multiple phases missing file fails with not found."""
         # Arrange / Act
-        result = ldap.sync_multiple_phases({
+        result = tests.ldap.sync_multiple_phases({
             phase: Path(c.Tests.SYNC_FACADE_MISSING_LDIF_PATH),
         })
         # Assert
@@ -64,9 +66,9 @@ class TestsFlextLdapSync:
         # Arrange
         missing_file = tmp_path / c.Tests.SYNC_FACADE_USERS_LDIF_FILENAME
         # Act
-        result = ldap.sync_multiple_phases(
+        result = tests.ldap.sync_multiple_phases(
             {c.Tests.SYNC_FACADE_PHASE_NAME_USERS: missing_file},
-            settings=m.Ldap.SyncPhaseConfig(stop_on_error=True),
+            settings=tests.m.Ldap.SyncPhaseConfig(stop_on_error=True),
         )
         # Assert
         u.Tests.fail(result)
@@ -81,7 +83,7 @@ class TestsFlextLdapSync:
         ldif_file.write_text("", encoding="utf-8")
         # Act
         summary = u.Tests.ok(
-            ldap.sync_phase_entries(
+            tests.ldap.sync_phase_entries(
                 ldif_file,
                 c.Tests.SYNC_FACADE_PHASE_NAME_USERS,
             ),
@@ -107,7 +109,7 @@ class TestsFlextLdapSync:
         ldif_file.write_text("", encoding="utf-8")
         # Act
         aggregate = u.Tests.ok(
-            ldap.sync_multiple_phases({
+            tests.ldap.sync_multiple_phases({
                 c.Tests.SYNC_FACADE_PHASE_NAME_USERS: ldif_file,
             }),
         )
@@ -138,10 +140,10 @@ class TestsFlextLdapSync:
         )
         # Act: single- and multi-phase signatures (and no callback) are all accepted;
         # without a live server the batch stage fails rather than raising TypeError.
-        result = ldap.sync_phase_entries(
+        result = tests.ldap.sync_phase_entries(
             ldif_file,
             c.Tests.SYNC_FACADE_PHASE_NAME_USERS,
-            settings=m.Ldap.SyncPhaseConfig(progress_callback=callback),
+            settings=tests.m.Ldap.SyncPhaseConfig(progress_callback=callback),
         )
         # Assert
         u.Tests.fail(result)
@@ -159,11 +161,13 @@ class TestsFlextLdapSync:
         )
         # Act / Assert: an unsupported arity is a contract violation, not a failure
         # result
-        with u.Tests.raises(TypeError, match="single-phase"):
-            ldap.sync_phase_entries(
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            TypeError, match="single-phase"
+        ):
+            tests.ldap.sync_phase_entries(
                 ldif_file,
                 c.Tests.SYNC_FACADE_PHASE_NAME_USERS,
-                settings=m.Ldap.SyncPhaseConfig(
+                settings=tests.m.Ldap.SyncPhaseConfig(
                     progress_callback=u.Tests.invalid_phase_cb,
                 ),
             )
@@ -177,9 +181,9 @@ class TestsFlextLdapSync:
         bad_ldif = tmp_path / c.Tests.SYNC_FACADE_USERS_LDIF_FILENAME
         bad_ldif.write_bytes(b"not valid ldif content\x00\xff")
         # Act
-        result = ldap.sync_multiple_phases(
+        result = tests.ldap.sync_multiple_phases(
             {c.Tests.SYNC_FACADE_PHASE_NAME_USERS: bad_ldif},
-            settings=m.Ldap.SyncPhaseConfig(stop_on_error=False),
+            settings=tests.m.Ldap.SyncPhaseConfig(stop_on_error=False),
         )
         # Assert: aggregate reports failure honestly instead of masking the bad phase
         u.Tests.fail(result)

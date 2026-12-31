@@ -6,11 +6,15 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import TypeIs
+from typing import TYPE_CHECKING
 
+import flext_ldap
 from flext_ldap._utilities import FlextLdapUtilitiesBase
-from flext_ldap.constants import c
-from flext_ldap.typings import t
+
+if TYPE_CHECKING:
+    from typing import TypeIs
+
+    from flext_ldap import t
 
 
 class FlextLdapUtilitiesValidation(FlextLdapUtilitiesBase):
@@ -27,9 +31,9 @@ class FlextLdapUtilitiesValidation(FlextLdapUtilitiesBase):
             True when the value is a known LDAP status string.
 
         """
-        if isinstance(value, c.Ldap.Status):
+        if isinstance(value, flext_ldap.c.Ldap.Status):
             return True
-        return value in c.Ldap.VALID_STATUSES
+        return value in flext_ldap.c.Ldap.VALID_STATUSES
 
 
 __all__: list[str] = ["FlextLdapUtilitiesValidation"]

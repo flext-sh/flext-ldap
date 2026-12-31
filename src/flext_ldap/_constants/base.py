@@ -12,16 +12,20 @@ from __future__ import annotations
 
 import re
 import ssl
-from collections.abc import Mapping, Sequence
 from enum import IntEnum, StrEnum, unique
 from types import MappingProxyType
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from flext_ldif import FlextLdifConstants
 from ldap3.core.exceptions import (
     LDAPException as _Ldap3LDAPException,
     LDAPResponseTimeoutError as _Ldap3ResponseTimeoutError,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from typing import ClassVar
+
 
 if TYPE_CHECKING:
     from flext_ldap import t

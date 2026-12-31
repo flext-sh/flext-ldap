@@ -19,7 +19,8 @@ from collections.abc import Mapping, Sequence
 
 import pytest
 
-from tests import c, tm, u
+import tests
+from tests import c
 
 pytestmark = pytest.mark.unit
 
@@ -38,9 +39,9 @@ class TestsFlextLdapDetection:
         expected: str | None,
     ) -> None:
         """The rootDSE helper returns the first non-empty value, else ``None``."""
-        value = u.Ldap.resolve_first_attribute_value(dict(attrs), key)
+        value = tests.u.Ldap.resolve_first_attribute_value(dict(attrs), key)
 
-        tm.that(value, eq=expected)
+        tests.tm.that(value, eq=expected)
 
     @pytest.mark.parametrize(
         ("vendor_name", "vendor_version", "supported_controls", "expected"),
@@ -56,14 +57,14 @@ class TestsFlextLdapDetection:
         """Vendor metadata resolves to the canonical server-type identifier."""
         _ = supported_controls
 
-        result = u.Ldap.detect_server_type(
+        result = tests.u.Ldap.detect_server_type(
             vendor_name=vendor_name,
             vendor_version=vendor_version,
             naming_contexts=[c.Ldap.EXAMPLE_BASE_DN],
             supported_extensions=[],
         )
 
-        tm.that(result, eq=expected)
+        tests.tm.that(result, eq=expected)
 
     @pytest.mark.parametrize(
         ("vendor_name", "vendor_version", "expected"),
@@ -88,4 +89,4 @@ class TestsFlextLdapDetection:
         if vendor_version is not None:
             attributes[c.Ldap.RootDseAttribute.VENDOR_VERSION] = [vendor_version]
 
-        tm.that(u.Ldap.detect_from_root_dse(attributes), eq=expected)
+        tests.tm.that(tests.u.Ldap.detect_from_root_dse(attributes), eq=expected)

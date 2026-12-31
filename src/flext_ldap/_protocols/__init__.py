@@ -22,7 +22,17 @@ if TYPE_CHECKING:
     from flext_ldap._protocols.structural_protocols import FlextLdapProtocolsStructural
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapProtocolsBase": ".base",
+    "FlextLdapProtocolsClient": ".client_protocols",
+    "FlextLdapProtocolsConfig": ".config",
+    "FlextLdapProtocolsLdap": ".ldap",
+    "FlextLdapProtocolsSearch": ".search_protocols",
+    "FlextLdapProtocolsService": ".service_protocols",
+    "FlextLdapProtocolsSettings": ".settings_protocols",
+    "FlextLdapProtocolsStructural": ".structural_protocols",
+}
+__all__ = (
     "FlextLdapProtocolsBase",
     "FlextLdapProtocolsClient",
     "FlextLdapProtocolsConfig",
@@ -33,28 +43,4 @@ __all__: tuple[str, ...] = (
     "FlextLdapProtocolsStructural",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapProtocolsBase": ".base",
-        "FlextLdapProtocolsClient": ".client_protocols",
-        "FlextLdapProtocolsConfig": ".config",
-        "FlextLdapProtocolsLdap": ".ldap",
-        "FlextLdapProtocolsSearch": ".search_protocols",
-        "FlextLdapProtocolsService": ".service_protocols",
-        "FlextLdapProtocolsSettings": ".settings_protocols",
-        "FlextLdapProtocolsStructural": ".structural_protocols",
-    },
-    public_exports=__all__,
-    deferred_members=(
-        "FlextLdapProtocolsBase",
-        "FlextLdapProtocolsClient",
-        "FlextLdapProtocolsConfig",
-        "FlextLdapProtocolsLdap",
-        "FlextLdapProtocolsSearch",
-        "FlextLdapProtocolsService",
-        "FlextLdapProtocolsSettings",
-        "FlextLdapProtocolsStructural",
-    ),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

@@ -14,7 +14,8 @@ from typing import override
 
 from flext_tests import FlextTestsModels
 
-from tests import FlextLdapModels, TestsFlextLdapServiceBase, p, r
+import tests
+from tests import FlextLdapModels, TestsFlextLdapServiceBase, p
 
 
 class TestsFlextLdapModels(FlextLdapModels, FlextTestsModels):
@@ -30,14 +31,14 @@ class TestsFlextLdapModels(FlextLdapModels, FlextTestsModels):
 
             @override
             def execute(self) -> p.Result[bool]:
-                return r[bool].ok(value=True)
+                return tests.r[bool].ok(value=True)
 
         class FailService(TestsFlextLdapServiceBase[bool]):
             """Test service that always fails."""
 
             @override
             def execute(self) -> p.Result[bool]:
-                return r[bool].fail(
+                return tests.r[bool].fail(
                     TestsFlextLdapModels.Tests.FAIL_ERROR_MESSAGE,
                 )
 

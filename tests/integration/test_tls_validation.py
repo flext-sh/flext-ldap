@@ -18,7 +18,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests import c, ldap, tm, u
+import tests
+from tests import c
 
 pytestmark = [
     pytest.mark.integration,
@@ -37,43 +38,43 @@ class TestsFlextLdapTlsValidation:
     @staticmethod
     def disconnected() -> Iterator[None]:
         """Start and end every scenario from a disconnected client."""
-        ldap.disconnect()
+        tests.ldap.disconnect()
         yield
-        ldap.disconnect()
+        tests.ldap.disconnect()
 
     @staticmethod
     def test_trusted_ca_and_matching_name_bind() -> None:
         """The signing CA plus the certificate name binds successfully."""
-        config = u.Tests.create_tls_connection_config(
+        config = tests.u.Tests.create_tls_connection_config(
             ca_file_var=c.Tests.TLS_CA_FILE_VAR,
             server_name_var=c.Tests.TLS_SERVER_NAME_VAR,
         )
 
-        tm.ok(ldap.connect(config))
-        tm.ok(ldap.is_connected)
+        tests.tm.ok(tests.ldap.connect(config))
+        tests.tm.ok(tests.ldap.is_connected)
 
     @staticmethod
     def test_untrusted_ca_fails() -> None:
         """A CA that did not sign the server certificate fails the connection."""
-        config = u.Tests.create_tls_connection_config(
+        config = tests.u.Tests.create_tls_connection_config(
             ca_file_var=c.Tests.TLS_WRONG_CA_FILE_VAR,
             server_name_var=c.Tests.TLS_SERVER_NAME_VAR,
         )
 
-        error = tm.fail(ldap.connect(config))
+        error = tests.tm.fail(tests.ldap.connect(config))
 
-        tm.that(error, contains=c.Tests.TLS_CERTIFICATE_ERROR)
-        tm.fail(ldap.is_connected)
+        tests.tm.that(error, contains=c.Tests.TLS_CERTIFICATE_ERROR)
+        tests.tm.fail(tests.ldap.is_connected)
 
     @staticmethod
     def test_hostname_mismatch_fails() -> None:
         """A trusted certificate that does not name the endpoint host fails."""
-        config = u.Tests.create_tls_connection_config(
+        config = tests.u.Tests.create_tls_connection_config(
             ca_file_var=c.Tests.TLS_CA_FILE_VAR,
             server_name_var=None,
         )
 
-        error = tm.fail(ldap.connect(config))
+        error = tests.tm.fail(tests.ldap.connect(config))
 
-        tm.that(error, contains=c.Tests.TLS_HOSTNAME_ERROR)
-        tm.fail(ldap.is_connected)
+        tests.tm.that(error, contains=c.Tests.TLS_HOSTNAME_ERROR)
+        tests.tm.fail(tests.ldap.is_connected)

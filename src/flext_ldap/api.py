@@ -18,8 +18,23 @@ class FlextLdap(FlextLdapConnection, FlextLdapSync, FlextLdapApiRuntime):
     """Public LDAP facade composed through cooperative MRO."""
 
 
-ldap: FlextLdap = FlextLdap.fetch_global()
-"""Process-wide FlextLdap facade singleton resolved from the global container."""
+ldap: FlextLdap
+"""The process-wide ldap facade singleton; resolved on first read."""
+
+
+def __getattr__(name: str) -> FlextLdap:
+    """Resolve the ldap singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "ldap":
+        return FlextLdap.fetch_global()
+    raise AttributeError(name)
 
 
 __all__: list[str] = ["FlextLdap", "ldap"]

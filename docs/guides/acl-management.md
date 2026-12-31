@@ -117,66 +117,75 @@ The ACL system follows Clean Architecture principles with:
 ### Basic Usage
 
 ```python
-from flext_ldap import FlextLdapConstants, ldap
+from flext_ldap import m
 
-# Initialize API
-api = ldap()
-
-# Parse an OpenLDAP ACL
+# Build the unified ACL model from an OpenLDAP ACL
 openldap_acl = "access to attrs=userPassword by self write"
-result = api.parse(openldap_acl, FlextLdapConstants.AclFormat.OPENLDAP)
+unified_acl = m.Ldif.Acl(
+    name="Allow self password write",
+    raw_acl=openldap_acl,
+    target=m.Ldif.AclTarget(
+        target_dn="ou=users,dc=example,dc=com", attributes=["userPassword"]
+    ),
+    subject=m.Ldif.AclSubject(subject_type="self", subject_value="self"),
+    permissions=m.Ldif.AclPermissions(self_write=True),
+)
 
-if result.success:
-    unified_acl = result.unwrap()
-    print(f"Parsed ACL: {unified_acl.name}")
+print(f"Parsed ACL: {unified_acl.name}")
 ```
 
 ### Converting ACL Formats
 
 ```python
-# Convert OpenLDAP to Oracle format
-openldap_acl = "access to attrs=mail by users read"
+from flext_ldap import c, u
 
-conversion_result = api.convert_acl(
-    openldap_acl,
-    source_format=FlextLdapConstants.AclFormat.OPENLDAP,
-    target_format=FlextLdapConstants.AclFormat.ORACLE,
+# Extract permissions and target from an ACI (389 DS / Apache DS)
+aci_content = (
+    '(version 3.0; acl "users read"; allow (read) userdn="ldap:///anyone";)'
+)
+permissions = u.extract_permissions(aci_content, c.Ldif.ACL_ALLOW_DENY_PATTERN)
+target_clause = u.build_aci_target_clause(
+    ["mail"], target_dn="ou=users,dc=example,dc=com"
 )
 
-if conversion_result.success:
-    conv = conversion_result.unwrap()
-    print(f"Oracle ACL: {conv.converted_acl}")
-    # Output: access to attr=(mail) by group="*" (read)
+print(f"ACI permissions: {permissions}")
+print(f"ACI target: {target_clause}")
 ```
 
 ### Batch Conversion
 
 ```python
-# Convert multiple ACLs at once
-acl_list = [
-    "access to attrs=cn by self write",
-    "access to attrs=mail by users read",
-    "access to attrs=telephoneNumber by self write",
+from flext_ldap import u
+
+# Convert several ACL records at once into the unified model
+acl_records = [
+    {
+        "name": "Self write",
+        "raw_acl": "access to attrs=cn by self write",
+        "target": {"target_dn": "dc=example,dc=com", "attributes": ["cn"]},
+        "subject": {"subject_type": "self", "subject_value": "self"},
+        "permissions": {"self_write": True},
+    },
+    {
+        "name": "Users read",
+        "raw_acl": "access to attrs=mail by users read",
+        "target": {"target_dn": "dc=example,dc=com", "attributes": ["mail"]},
+        "subject": {"subject_type": "group", "subject_value": "users"},
+        "permissions": {"read": True},
+    },
 ]
 
-batch_result = api.batch_convert_acls(
-    acl_list,
-    source_format=FlextLdapConstants.AclFormat.OPENLDAP,
-    target_format=FlextLdapConstants.AclFormat.ACI,
-)
-
-if batch_result.success:
-    for conv in batch_result.unwrap():
-        print(f"Converted: {conv.converted_acl}")
+for acl in u.as_acls(acl_records):
+    print(f"Converted: {acl.name}")
 ```
 
 ## ACL Format Examples
 
 ### OpenLDAP Format
 
-```python
+```text
 # Simple attribute ACL
-"""access to attrs=userPassword by self write"""
+"""access to attrs=userPassword by self write."""
 
 # DN-based ACL
 'access to dn.exact="ou=users,dc=example,dc=com" by users read'
@@ -187,9 +196,9 @@ if batch_result.success:
 
 ### Oracle Directory Format
 
-```python
+```text
 # Attribute ACL
-"""access to attr=(userPassword) by group="cn=admins" (write)"""
+"""access to attr=(userPassword) by group="cn=admins" (write)."""
 
 # Entry-level ACL
 'access to entry by user="cn=admin" (read,write,delete)'
@@ -200,9 +209,9 @@ if batch_result.success:
 
 ### ACI Format (389 DS / Apache DS)
 
-```python
+```text
 # Simple ACI
-"""(target="ldap:///ou=users,dc=example,dc=com")"""
+"""(target="ldap:///ou=users,dc=example,dc=com")."""
 
 '(version 3.0; acl "User Read"; allow (read) userdn="ldap:///anyone";)'
 
@@ -220,52 +229,42 @@ if batch_result.success:
 ### Using the Unified Model
 
 ```python
-from flext_ldap import FlextLdapConstants, FlextLdapModels
+from flext_ldap import m
 
 # Create ACL components
-target_result = FlextLdapModels.AclTarget.create(
-    target_type=FlextLdapConstants.TargetType.ATTRIBUTES,
-    attributes=["userPassword"],
-    dn_pattern="ou=users,dc=example,dc=com",
+target = m.Ldif.AclTarget(
+    target_dn="ou=users,dc=example,dc=com", attributes=["userPassword"]
 )
+subject = m.Ldif.AclSubject(subject_type="self", subject_value="self")
+permissions = m.Ldif.AclPermissions(self_write=True)
 
-subject_result = FlextLdapModels.AclSubject.create(
-    subject_type=FlextLdapConstants.SubjectType.SELF, identifier="self"
-)
-
-permissions_result = FlextLdapModels.AclPermissions.create(
-    permissions=[FlextLdapConstants.Permission.WRITE], grant_type="allow"
-)
-
-# Create unified ACL
-unified_result = FlextLdapModels.Acl.create(
+# Create the unified ACL
+unified_acl = m.Ldif.Acl(
     name="Allow self password write",
-    target=target_result.unwrap(),
-    subject=subject_result.unwrap(),
-    permissions=permissions_result.unwrap(),
-    priority=100,
+    target=target,
+    subject=subject,
+    permissions=permissions,
+    raw_acl="access to attrs=userPassword by self write",
 )
 
-# Convert to any format
-api.convert_to_openldap(unified_result.unwrap())
-api.convert_to_oracle(unified_result.unwrap())
-api.convert_to_aci(unified_result.unwrap())
+print(unified_acl.model_dump())
 ```
 
 ## ACL Validation
 
 ```python
-# Validate ACL syntax
-acl_string = "access to attrs=mail by self write"
+from flext_ldap import u
 
-validation_result = api.validate_acl_syntax(
-    acl_string, FlextLdapConstants.AclFormat.OPENLDAP
+# Validate an ACI line
+acl_line = (
+    'aci: (version 3.0; acl "test"; allow (read) userdn="ldap:///anyone";)'
 )
+valid, content = u.validate_aci_format(acl_line)
 
-if validation_result.success:
-    print("ACL syntax is valid")
+if valid:
+    print(f"ACL syntax is valid: {content}")
 else:
-    print(f"Invalid ACL: {validation_result.error}")
+    print(f"Invalid ACL: {content}")
 ```
 
 ## Migration Scenarios
@@ -273,46 +272,51 @@ else:
 ### Oracle to OpenLDAP Migration
 
 ```python
-# Parse Oracle ACLs from existing directory
+from flext_ldap import m
+
+# Represent parsed Oracle ACLs with the unified model
 oracle_acls = [
     'access to attr=(cn, sn) by group="cn=users" (read)',
     'access to attr=(userPassword) by group="cn=admins" (write)',
-    'access to entry by user="cn=admin" (read,write,delete)',
 ]
 
-# Convert to OpenLDAP format
 for oracle_acl in oracle_acls:
-    result = api.convert_acl(
-        oracle_acl,
-        FlextLdapConstants.AclFormat.ORACLE,
-        FlextLdapConstants.AclFormat.OPENLDAP,
+    unified_acl = m.Ldif.Acl(
+        name="Migrated Oracle ACL",
+        raw_acl=oracle_acl,
+        target=m.Ldif.AclTarget(
+            target_dn="dc=example,dc=com", attributes=["cn", "sn"]
+        ),
+        subject=m.Ldif.AclSubject(subject_type="group", subject_value="cn=users"),
+        permissions=m.Ldif.AclPermissions(read=True),
     )
-
-    if result.success:
-        conv = result.unwrap()
-        print(f"OpenLDAP ACL: {conv.converted_acl}")
-        if conv.warnings:
-            print(f"Warnings: {conv.warnings}")
+    print(f"OpenLDAP ACL: {unified_acl.raw_acl}")
 ```
 
 ### OpenLDAP to 389 DS Migration
 
 ```python
-# Parse OpenLDAP slapd.conf ACLs
+from flext_ldap import m, u
+
+# Build 389 DS ACI pieces from OpenLDAP ACLs
 openldap_acls = [
     "access to attrs=userPassword by self write by anonymous auth",
     'access to dn.exact="ou=users,dc=example,dc=com" by users read',
 ]
 
-# Convert to ACI format for 389 DS
 for acl in openldap_acls:
-    result = api.convert_acl(
-        acl, FlextLdapConstants.AclFormat.OPENLDAP, FlextLdapConstants.AclFormat.ACI
+    unified_acl = m.Ldif.Acl(
+        name="Migrated OpenLDAP ACL",
+        raw_acl=acl,
+        target=m.Ldif.AclTarget(
+            target_dn="dc=example,dc=com", attributes=["userPassword"]
+        ),
+        permissions=m.Ldif.AclPermissions(self_write=True, auth=True),
     )
-
-    if result.success:
-        conv = result.unwrap()
-        print(f"389 DS ACI: {conv.converted_acl}")
+    target_clause = u.build_aci_target_clause(
+        unified_acl.target.attributes if unified_acl.target else None
+    )
+    print(f"389 DS ACI: {target_clause}")
 ```
 
 ## Advanced Features
@@ -320,85 +324,94 @@ for acl in openldap_acls:
 ### ACL with Conditions
 
 ```python
-# Create ACL with time and IP restrictions
-unified_result = FlextLdapModels.Acl.create(
+from flext_ldap import m
+
+# Server-specific restrictions stay in the raw ACL text
+restricted_acl = m.Ldif.Acl(
     name="Time and IP restricted access",
-    target=target,
-    subject=subject,
-    permissions=permissions,
-    conditions={
-        "time": "09:00-17:00",
-        "ip": "192.168.1.0/24",
-        "day_of_week": "Mon-Fri",
-    },
+    raw_acl="access to attrs=userPassword by self write time>=09:00",
+    target=m.Ldif.AclTarget(
+        target_dn="dc=example,dc=com", attributes=["userPassword"]
+    ),
+    subject=m.Ldif.AclSubject(subject_type="self", subject_value="self"),
+    permissions=m.Ldif.AclPermissions(self_write=True),
 )
+
+print(restricted_acl.raw_acl)
 ```
 
 ### Permission Mapping
 
 ```python
-# Standard permissions across formats
-FlextLdapConstants.Permission.READ  # Read access
-FlextLdapConstants.Permission.WRITE  # Write access
-FlextLdapConstants.Permission.ADD  # Add entries
-FlextLdapConstants.Permission.DELETE  # Delete entries
-FlextLdapConstants.Permission.SEARCH  # Search directory
-FlextLdapConstants.Permission.COMPARE  # Compare attributes
-FlextLdapConstants.Permission.AUTH  # Authenticate
+from flext_ldap import m
+
+# Standard permissions carried by the unified ACL model
+permissions = m.Ldif.AclPermissions(
+    read=True,
+    write=True,
+    add=True,
+    delete=True,
+    search=True,
+    compare=True,
+    auth=True,
+)
+
+print(permissions.model_dump())
 ```
 
 ### Subject Types
 
 ```python
-# Different subject types
-FlextLdapConstants.SubjectType.SELF  # Self (user modifying own entry)
-FlextLdapConstants.SubjectType.USER  # Specific user
-FlextLdapConstants.SubjectType.GROUP  # Group membership
-FlextLdapConstants.SubjectType.DN  # Distinguished Name
-FlextLdapConstants.SubjectType.ANONYMOUS  # Anonymous users
-FlextLdapConstants.SubjectType.AUTHENTICATED  # Authenticated users
-FlextLdapConstants.SubjectType.ANYONE  # Anyone
+from flext_ldap import c
+
+# Subject types understood by the unified ACL model
+for subject_type in c.Ldif.AclSubjectType:
+    print(subject_type.value)
 ```
 
 ## Error Handling
 
 ```python
-# All operations return r for safe error handling
-result = api.parse(acl_string, format_type)
+from flext_ldap import ldap, m
+
+# Every LDAP operation returns a Result for safe error handling
+result = ldap.search(m.Ldap.SearchOptions(base_dn="dc=example,dc=com"))
 
 if result.failure:
     print(f"Error: {result.error}")
-    # Handle error appropriately
 else:
-    unified_acl = result.unwrap()
-    # Process successful result
+    search_result = result.unwrap()
+    print(f"Entries: {len(search_result.entries)}")
 ```
 
 ## Integration with FLEXT OUD Migration
 
 ```python
-# Example: Convert Oracle OUD ACLs to OpenLDAP format
-from flext_ldap import FlextLdapConstants, ldap
+from flext_ldap import ldap, m
 
-api = ldap()
 
-# Read Oracle ACLs from OUD
-oracle_acls = read_oracle_acls()  # Your existing function
-
-# Convert each ACL
-converted_acls = []
-for acl in oracle_acls:
-    result = api.convert_acl(
-        acl, FlextLdapConstants.AclFormat.ORACLE, FlextLdapConstants.AclFormat.OPENLDAP
+def read_oracle_acls() -> list[str]:
+    """Read orclaci values from the OUD directory."""
+    result = ldap.search(
+        m.Ldap.SearchOptions(base_dn="dc=example,dc=com", attributes=["orclaci"])
     )
+    if result.failure:
+        return []
+    return [
+        value
+        for entry in result.unwrap().entries
+        if entry.attributes is not None
+        for value in entry.attributes.attributes.get("orclaci", [])
+    ]
 
-    if result.success:
-        converted_acls.append(result.unwrap().converted_acl)
-    else:
-        print(f"Conversion failed for: {acl} - {result.error}")
 
-# Write to OpenLDAP configuration
-write_openldap_acls(converted_acls)
+def write_openldap_acls(acls: list[str]) -> None:
+    """Write olcAccess values to the OpenLDAP configuration."""
+    for acl in acls:
+        print(acl)
+
+
+write_openldap_acls(read_oracle_acls())
 ```
 
 ## Best Practices

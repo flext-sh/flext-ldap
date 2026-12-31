@@ -7,11 +7,13 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Mapping, MutableSequence, Sequence
+from typing import TYPE_CHECKING
 
+from flext_ldap import c, p
 from flext_ldap._utilities import FlextLdapUtilitiesBase
-from flext_ldap.constants import c
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
+
+if TYPE_CHECKING:
+    from flext_ldap import t
 
 
 class FlextLdapUtilitiesNormalization(FlextLdapUtilitiesBase):

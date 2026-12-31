@@ -282,7 +282,7 @@ Progress Tracking Error Handling  Validation      ACL Migration User Provisionin
 ### **Quality Metrics**
 
 - **Code Quality**: Zero lint violations (ruff)
-- **Type Safety**: MyPy strict mode compliance
+- **Type Safety**: Pyrefly strict compliance
 - **Security**: No known vulnerabilities
 - **Documentation**: 95% API coverage
 - **Community**: Active development and maintenance

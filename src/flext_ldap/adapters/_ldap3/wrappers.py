@@ -6,14 +6,18 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, MutableSequence, Sequence
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING
 
 from ldap3 import NO_ATTRIBUTES, Server, get_config_parameter
 
-from flext_ldap.constants import c
-from flext_ldap.protocols import p
-from flext_ldap.typings import t
-from flext_ldap.utilities import u
+import flext_ldap
+from flext_ldap import c
+
+if TYPE_CHECKING:
+    from collections.abc import MutableSequence, Sequence
+
+    from flext_ldap import p, t
 
 
 class FlextLdapLdap3Wrappers:
@@ -29,7 +33,7 @@ class FlextLdapLdap3Wrappers:
             The resulting ``MutableSequence[str]``.
 
         """
-        return list(u.Ldap.ldap3_value_to_strings(value))
+        return list(flext_ldap.u.Ldap.ldap3_value_to_strings(value))
 
     @staticmethod
     def _ldap3_method(

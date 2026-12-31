@@ -6,12 +6,15 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from flext_ldif import u
 
+import flext_ldap
 from flext_ldap._utilities import FlextLdapUtilitiesNormalization
-from flext_ldap.constants import c
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 class FlextLdapUtilitiesDetection(FlextLdapUtilitiesNormalization):
@@ -31,12 +34,12 @@ class FlextLdapUtilitiesDetection(FlextLdapUtilitiesNormalization):
         """
         ext_str = str(cls.map_str(supported_extensions, case="lower", join=" "))
         context_str = cls.norm_join(naming_contexts, case="lower")
-        for server_name in c.Ldap.ROOT_DSE_DETECTION_ORDER:
-            extension_markers = c.Ldap.ROOT_DSE_EXTENSION_MARKERS.get(
+        for server_name in flext_ldap.c.Ldap.ROOT_DSE_DETECTION_ORDER:
+            extension_markers = flext_ldap.c.Ldap.ROOT_DSE_EXTENSION_MARKERS.get(
                 server_name,
                 frozenset(),
             )
-            context_markers = c.Ldap.ROOT_DSE_CONTEXT_MARKERS.get(
+            context_markers = flext_ldap.c.Ldap.ROOT_DSE_CONTEXT_MARKERS.get(
                 server_name,
                 frozenset(),
             )
@@ -46,7 +49,7 @@ class FlextLdapUtilitiesDetection(FlextLdapUtilitiesNormalization):
             ):
                 detected: str = server_name
                 return detected
-        default: str = c.Ldap.DEFAULT_TYPE.value
+        default: str = flext_ldap.c.Ldap.DEFAULT_TYPE.value
         return default
 
     @staticmethod
@@ -65,22 +68,24 @@ class FlextLdapUtilitiesDetection(FlextLdapUtilitiesNormalization):
             The resulting ``bool``.
 
         """
-        required_markers = c.Ldap.ROOT_DSE_VENDOR_REQUIRED_MARKERS.get(
+        required_markers = flext_ldap.c.Ldap.ROOT_DSE_VENDOR_REQUIRED_MARKERS.get(
             server_name,
             frozenset(),
         )
         if any(marker not in vendor_info for marker in required_markers):
             return False
-        excluded_markers = c.Ldap.ROOT_DSE_VENDOR_EXCLUDED_MARKERS.get(
+        excluded_markers = flext_ldap.c.Ldap.ROOT_DSE_VENDOR_EXCLUDED_MARKERS.get(
             server_name,
             frozenset(),
         )
         if cls._contains_marker(vendor_info, excluded_markers):
             return False
-        any_markers = c.Ldap.ROOT_DSE_VENDOR_ANY_MARKERS.get(server_name, frozenset())
+        any_markers = flext_ldap.c.Ldap.ROOT_DSE_VENDOR_ANY_MARKERS.get(
+            server_name, frozenset()
+        )
         if any_markers and cls._contains_marker(vendor_info, any_markers):
             return True
-        max_tokens = c.Ldap.ROOT_DSE_VENDOR_MAX_TOKENS.get(server_name)
+        max_tokens = flext_ldap.c.Ldap.ROOT_DSE_VENDOR_MAX_TOKENS.get(server_name)
         if max_tokens is not None and len(vendor_info.split()) <= max_tokens:
             return True
         return not any_markers and max_tokens is None
@@ -107,7 +112,7 @@ class FlextLdapUtilitiesDetection(FlextLdapUtilitiesNormalization):
         ).lower()
         if not vendor_info:
             return None
-        for detected_type in c.Ldap.ROOT_DSE_DETECTION_ORDER:
+        for detected_type in flext_ldap.c.Ldap.ROOT_DSE_DETECTION_ORDER:
             if cls._matches_vendor_rule(vendor_info, detected_type):
                 matched: str = detected_type
                 return matched

@@ -6,10 +6,14 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING
 
-from flext_ldap import c, m, p, r, t, u
+import flext_ldap
+from flext_ldap import p, t
 from flext_ldap.services._upsert.reader import FlextLdapServicesUpsertReader
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
 
 
 class FlextLdapServicesUpsertHandler:
@@ -24,28 +28,28 @@ class FlextLdapServicesUpsertHandler:
         keys: dict[str, str] = {}
         for entry in entries:
             if not entry.dn_str:
-                return r[dict[str, str]].fail("Upsert entry missing DN")
+                return flext_ldap.r[dict[str, str]].fail("Upsert entry missing DN")
             if entry.dn_str not in keys:
-                key = u.Ldif.dn_key(entry.dn_str)
+                key = flext_ldap.u.Ldif.dn_key(entry.dn_str)
                 if key.failure:
-                    return r[dict[str, str]].from_failure(key)
+                    return flext_ldap.r[dict[str, str]].from_failure(key)
                 keys[entry.dn_str] = key.value
             if entry.changetype not in {
                 None,
-                c.Ldif.ChangeType.ADD,
-                c.Ldif.ChangeType.MODIFY,
+                flext_ldap.c.Ldif.ChangeType.ADD,
+                flext_ldap.c.Ldif.ChangeType.MODIFY,
             }:
-                return r[dict[str, str]].fail(
+                return flext_ldap.r[dict[str, str]].fail(
                     f"Unsupported upsert changetype: {entry.changetype}"
                 )
             if (
-                entry.changetype == c.Ldif.ChangeType.MODIFY
+                entry.changetype == flext_ldap.c.Ldif.ChangeType.MODIFY
                 and not entry.change_operations
             ):
-                return r[dict[str, str]].fail(
-                    c.Ldap.ErrorMessage.MODIFY_ENTRY_WITHOUT_ADDITIONS
+                return flext_ldap.r[dict[str, str]].fail(
+                    flext_ldap.c.Ldap.ErrorMessage.MODIFY_ENTRY_WITHOUT_ADDITIONS
                 )
-        return r[dict[str, str]].ok(keys)
+        return flext_ldap.r[dict[str, str]].ok(keys)
 
     @staticmethod
     def _waves(
@@ -55,7 +59,7 @@ class FlextLdapServicesUpsertHandler:
         seen: set[str] = set()
         for entry in entries:
             key = keys[entry.dn_str]
-            if key in seen or len(wave) == c.Ldap.BATCH_SIZE:
+            if key in seen or len(wave) == flext_ldap.c.Ldap.BATCH_SIZE:
                 yield wave
                 wave = []
                 seen = set()
@@ -83,12 +87,12 @@ class FlextLdapServicesUpsertHandler:
         for attribute, operations in changes.items():
             name = next((k for k in attrs if k.lower() == attribute.lower()), attribute)
             for operation, values in operations:
-                if operation == c.Ldap.ModifyOperation.REPLACE:
+                if operation == flext_ldap.c.Ldap.ModifyOperation.REPLACE:
                     if values:
                         attrs[name] = list(values)
                     else:
                         attrs.pop(name, None)
-                elif operation == c.Ldap.ModifyOperation.ADD:
+                elif operation == flext_ldap.c.Ldap.ModifyOperation.ADD:
                     old = attrs.setdefault(name, [])
                     old.extend(value for value in values if value not in old)
                 elif values:
@@ -99,8 +103,8 @@ class FlextLdapServicesUpsertHandler:
                         attrs.pop(name)
                 else:
                     attrs.pop(name, None)
-        return m.Ldif.Entry(
-            dn=existing.dn, attributes=m.Ldif.Attributes(attributes=attrs)
+        return flext_ldap.m.Ldif.Entry(
+            dn=existing.dn, attributes=flext_ldap.m.Ldif.Attributes(attributes=attrs)
         )
 
     def _view(
@@ -121,7 +125,7 @@ class FlextLdapServicesUpsertHandler:
         desired = {name.lower() for name in entry.attributes_dict}
         modified = {op.attribute.lower() for op in entry.change_operations}
         original = {name.lower() for name in existing.attributes_dict}
-        is_modify = entry.changetype == c.Ldif.ChangeType.MODIFY
+        is_modify = entry.changetype == flext_ldap.c.Ldif.ChangeType.MODIFY
         coverage: dict[str, bool] = {}
         names = set(existing.attributes_dict)
         names.update(name for changes in effects for name in changes)
@@ -139,21 +143,21 @@ class FlextLdapServicesUpsertHandler:
             else:
                 usage = self._ops.is_user_attribute(name)
                 if usage.failure:
-                    return r[p.Ldif.Entry].from_failure(usage)
+                    return flext_ldap.r[p.Ldif.Entry].from_failure(usage)
                 coverage[key] = usage.value
         attrs = {
             k: list(vs)
             for k, vs in existing.attributes_dict.items()
             if coverage[k.lower()]
         }
-        view = m.Ldif.Entry(
-            dn=existing.dn, attributes=m.Ldif.Attributes(attributes=attrs)
+        view = flext_ldap.m.Ldif.Entry(
+            dn=existing.dn, attributes=flext_ldap.m.Ldif.Attributes(attributes=attrs)
         )
         for changes in effects:
             view = self._project(
                 view, {k: vs for k, vs in changes.items() if coverage[k.lower()]}
             )
-        return r[p.Ldif.Entry].ok(view)
+        return flext_ldap.r[p.Ldif.Entry].ok(view)
 
     @classmethod
     def _modify_changes(
@@ -168,22 +172,28 @@ class FlextLdapServicesUpsertHandler:
         changes: t.Ldap.OperationChanges = {}
         current = {k.lower(): list(vs) for k, vs in existing.attributes_dict.items()}
         operations = {
-            c.Ldif.ChangeOperation.ADD: c.Ldap.ModifyOperation.ADD,
-            c.Ldif.ChangeOperation.REPLACE: c.Ldap.ModifyOperation.REPLACE,
-            c.Ldif.ChangeOperation.DELETE: c.Ldap.ModifyOperation.DELETE,
+            flext_ldap.c.Ldif.ChangeOperation.ADD: (
+                flext_ldap.c.Ldap.ModifyOperation
+            ).ADD,
+            flext_ldap.c.Ldif.ChangeOperation.REPLACE: (
+                flext_ldap.c.Ldap.ModifyOperation
+            ).REPLACE,
+            flext_ldap.c.Ldif.ChangeOperation.DELETE: (
+                flext_ldap.c.Ldap.ModifyOperation
+            ).DELETE,
         }
         for op in entry.change_operations:
             if op.operation not in operations:
-                return r[t.Ldap.OperationChanges].fail(
+                return flext_ldap.r[t.Ldap.OperationChanges].fail(
                     f"Unsupported modify operation: {op.operation}"
                 )
             values = [value.value for value in op.values]
             present = current.get(op.attribute.lower(), [])
-            if op.operation == c.Ldif.ChangeOperation.ADD:
+            if op.operation == flext_ldap.c.Ldif.ChangeOperation.ADD:
                 values = [value for value in values if value not in present]
                 if not values:
                     continue
-            elif op.operation == c.Ldif.ChangeOperation.REPLACE:
+            elif op.operation == flext_ldap.c.Ldif.ChangeOperation.REPLACE:
                 if set(values) == set(present):
                     continue
             elif not present:
@@ -196,7 +206,7 @@ class FlextLdapServicesUpsertHandler:
             current = {
                 k.lower(): list(vs) for k, vs in projected.attributes_dict.items()
             }
-        return r[t.Ldap.OperationChanges].ok(changes)
+        return flext_ldap.r[t.Ldap.OperationChanges].ok(changes)
 
     def _prepare(
         self,
@@ -213,37 +223,39 @@ class FlextLdapServicesUpsertHandler:
             The native write or genuine no-op derived from observed state.
 
         """
-        if entry.changetype != c.Ldif.ChangeType.MODIFY and existing is None:
-            return r[p.Ldap.UpsertOperation].ok(
-                m.Ldap.UpsertOperation.model_validate({
+        if entry.changetype != flext_ldap.c.Ldif.ChangeType.MODIFY and existing is None:
+            return flext_ldap.r[p.Ldap.UpsertOperation].ok(
+                flext_ldap.m.Ldap.UpsertOperation.model_validate({
                     "entry": entry,
-                    "operation": c.Ldap.UpsertOperation.ADDED,
+                    "operation": flext_ldap.c.Ldap.UpsertOperation.ADDED,
                     "changes": {},
                     "observed_entry": None,
                     "observation_is_projected": False,
                 })
             )
         if existing is None:
-            return r[p.Ldap.UpsertOperation].fail("Modify target does not exist")
+            return flext_ldap.r[p.Ldap.UpsertOperation].fail(
+                "Modify target does not exist"
+            )
         view = self._view(
             entry, existing, named=named, declared_new=declared_new, effects=effects
         )
         if view.failure:
-            return r[p.Ldap.UpsertOperation].from_failure(view)
+            return flext_ldap.r[p.Ldap.UpsertOperation].from_failure(view)
         compared = (
             self._modify_changes(entry, view.value)
-            if entry.changetype == c.Ldif.ChangeType.MODIFY
-            else u.Ldap.compare_entries(view.value, entry)
+            if entry.changetype == flext_ldap.c.Ldif.ChangeType.MODIFY
+            else flext_ldap.u.Ldap.compare_entries(view.value, entry)
         )
         if compared.failure:
-            return r[p.Ldap.UpsertOperation].from_failure(compared)
+            return flext_ldap.r[p.Ldap.UpsertOperation].from_failure(compared)
         operation = (
-            c.Ldap.UpsertOperation.MODIFIED
+            flext_ldap.c.Ldap.UpsertOperation.MODIFIED
             if compared.value
-            else c.Ldap.UpsertOperation.SKIPPED
+            else flext_ldap.c.Ldap.UpsertOperation.SKIPPED
         )
-        return r[p.Ldap.UpsertOperation].ok(
-            m.Ldap.UpsertOperation.model_validate({
+        return flext_ldap.r[p.Ldap.UpsertOperation].ok(
+            flext_ldap.m.Ldap.UpsertOperation.model_validate({
                 "entry": entry,
                 "operation": operation,
                 "changes": compared.value,
@@ -266,7 +278,7 @@ class FlextLdapServicesUpsertHandler:
         """
         valid = self._validate((*planned_entries, *entries))
         if valid.failure:
-            return r[p.Ldap.UpsertPlan].from_failure(valid)
+            return flext_ldap.r[p.Ldap.UpsertPlan].from_failure(valid)
         keys = valid.value
         declared = {keys[e.dn_str]: e for e in planned_entries}
         effects: dict[str, list[t.Ldap.OperationChanges]] = {}
@@ -274,7 +286,7 @@ class FlextLdapServicesUpsertHandler:
         for wave in self._waves(entries, keys):
             observed = self._reader.read(wave, declared, keys)
             if observed.failure:
-                return r[p.Ldap.UpsertPlan].from_failure(observed)
+                return flext_ldap.r[p.Ldap.UpsertPlan].from_failure(observed)
             for entry in wave:
                 key = keys[entry.dn_str]
                 prepared = self._prepare(
@@ -285,17 +297,17 @@ class FlextLdapServicesUpsertHandler:
                     effects=effects.get(key, ()),
                 )
                 if prepared.failure:
-                    return r[p.Ldap.UpsertPlan].from_failure(prepared)
+                    return flext_ldap.r[p.Ldap.UpsertPlan].from_failure(prepared)
                 value = prepared.value
                 preparations.append(value)
-                if value.operation == c.Ldap.UpsertOperation.ADDED:
+                if value.operation == flext_ldap.c.Ldap.UpsertOperation.ADDED:
                     declared[key] = entry
                 elif key in declared:
                     declared[key] = self._project(declared[key], value.changes)
                 else:
                     effects.setdefault(key, []).append(value.changes)
-        return r[p.Ldap.UpsertPlan].ok(
-            m.Ldap.UpsertPlan.model_validate({
+        return flext_ldap.r[p.Ldap.UpsertPlan].ok(
+            flext_ldap.m.Ldap.UpsertPlan.model_validate({
                 "operations": tuple(preparations),
                 "planned_entries": tuple(declared.values()),
             })
@@ -310,19 +322,19 @@ class FlextLdapServicesUpsertHandler:
             The actual native operation result or its original error.
 
         """
-        if prepared.operation == c.Ldap.UpsertOperation.SKIPPED:
-            return r[p.Ldap.LdapOperationResult].ok(
-                m.Ldap.LdapOperationResult(operation=prepared.operation)
+        if prepared.operation == flext_ldap.c.Ldap.UpsertOperation.SKIPPED:
+            return flext_ldap.r[p.Ldap.LdapOperationResult].ok(
+                flext_ldap.m.Ldap.LdapOperationResult(operation=prepared.operation)
             )
         written = (
-            self._ops.add(u.Ldif.as_entry(prepared.entry))
-            if prepared.operation == c.Ldap.UpsertOperation.ADDED
+            self._ops.add(flext_ldap.u.Ldif.as_entry(prepared.entry))
+            if prepared.operation == flext_ldap.c.Ldap.UpsertOperation.ADDED
             else self._ops.modify(prepared.entry.dn_str, prepared.changes)
         )
         if written.failure:
-            return r[p.Ldap.LdapOperationResult].from_failure(written)
-        return r[p.Ldap.LdapOperationResult].ok(
-            m.Ldap.LdapOperationResult(operation=prepared.operation)
+            return flext_ldap.r[p.Ldap.LdapOperationResult].from_failure(written)
+        return flext_ldap.r[p.Ldap.LdapOperationResult].ok(
+            flext_ldap.m.Ldap.LdapOperationResult(operation=prepared.operation)
         )
 
     def _apply_observed(
@@ -330,7 +342,7 @@ class FlextLdapServicesUpsertHandler:
     ) -> p.Result[p.Ldap.LdapOperationResult]:
         prepared = self._prepare(entry, existing, named=named)
         if prepared.failure:
-            return r[p.Ldap.LdapOperationResult].from_failure(prepared)
+            return flext_ldap.r[p.Ldap.LdapOperationResult].from_failure(prepared)
         return self._write(prepared.value)
 
     def execute_many(
@@ -345,14 +357,20 @@ class FlextLdapServicesUpsertHandler:
         valid = self._validate(entries)
         if valid.failure:
             if entries:
-                yield entries[0], r[p.Ldap.LdapOperationResult].from_failure(valid)
+                yield (
+                    entries[0],
+                    flext_ldap.r[p.Ldap.LdapOperationResult].from_failure(valid),
+                )
             return
         keys = valid.value
         for wave in self._waves(entries, keys):
             observed = self._reader.read(wave, {}, keys)
             if observed.failure:
                 for entry in wave:
-                    yield entry, r[p.Ldap.LdapOperationResult].from_failure(observed)
+                    yield (
+                        entry,
+                        flext_ldap.r[p.Ldap.LdapOperationResult].from_failure(observed),
+                    )
                 continue
             for entry in wave:
                 key = keys[entry.dn_str]

@@ -6,13 +6,16 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from flext_ldif import e, r
 from ldap3 import ASYNC, Connection, Server, set_config_parameter
 
-from flext_ldap.adapters._ldap3 import FlextLdapLdap3Wrappers
-from flext_ldap.constants import c
-from flext_ldap.protocols import p
-from flext_ldap.utilities import u
+import flext_ldap
+from flext_ldap.adapters import _ldap3
+
+if TYPE_CHECKING:
+    from flext_ldap import p
 
 
 class FlextLdapLdap3ConnectionManager:
@@ -88,7 +91,7 @@ class FlextLdapLdap3ConnectionManager:
             ldap3 Server configured for connection.
 
         """
-        return u.Ldap.create_connection_server(settings)
+        return flext_ldap.u.Ldap.create_connection_server(settings)
 
     @staticmethod
     def handle_tls(
@@ -124,10 +127,10 @@ class FlextLdapLdap3ConnectionManager:
         if not settings.use_tls or settings.use_ssl:
             return r[bool].ok(value=True)
         try:
-            if not FlextLdapLdap3Wrappers.start_tls(connection):
+            if not _ldap3.FlextLdapLdap3Wrappers.start_tls(connection):
                 return e.fail_operation("start TLS")
             return r[bool].ok(value=True)
-        except c.EXC_BROAD_IO_TYPE as tls_error:
+        except flext_ldap.c.EXC_BROAD_IO_TYPE as tls_error:
             error_msg = f"Failed to start TLS: {tls_error}"
             return r[bool].fail(error_msg)
 

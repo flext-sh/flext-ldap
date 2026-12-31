@@ -26,7 +26,15 @@ if TYPE_CHECKING:
     from flext_ldap.adapters._ldap3.wrappers import FlextLdapLdap3Wrappers
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapLdap3ConnectionManager": ".connection_manager",
+    "FlextLdapLdap3OperationExecutor": ".operation_executor",
+    "FlextLdapLdap3ResultConverter": ".result_converter",
+    "FlextLdapLdap3ResultExtract": ".result_extract",
+    "FlextLdapLdap3SearchExecutor": ".search_executor",
+    "FlextLdapLdap3Wrappers": ".wrappers",
+}
+__all__ = (
     "FlextLdapLdap3ConnectionManager",
     "FlextLdapLdap3OperationExecutor",
     "FlextLdapLdap3ResultConverter",
@@ -35,16 +43,4 @@ __all__: tuple[str, ...] = (
     "FlextLdapLdap3Wrappers",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapLdap3ConnectionManager": ".connection_manager",
-        "FlextLdapLdap3OperationExecutor": ".operation_executor",
-        "FlextLdapLdap3ResultConverter": ".result_converter",
-        "FlextLdapLdap3ResultExtract": ".result_extract",
-        "FlextLdapLdap3SearchExecutor": ".search_executor",
-        "FlextLdapLdap3Wrappers": ".wrappers",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

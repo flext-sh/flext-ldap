@@ -15,11 +15,9 @@ if TYPE_CHECKING:
     from flext_ldap.services._subtree.delete import FlextLdapServicesSubtreeDelete
 
 
-__all__: tuple[str, ...] = ("FlextLdapServicesSubtreeDelete",)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapServicesSubtreeDelete": ".delete",
+}
+__all__ = ("FlextLdapServicesSubtreeDelete",)
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {"FlextLdapServicesSubtreeDelete": ".delete"},
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

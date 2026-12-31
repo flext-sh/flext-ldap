@@ -6,10 +6,14 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, Self, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from flext_ldap._protocols import FlextLdapProtocolsService
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from typing import Self
+
+    from flext_ldap._protocols import FlextLdapProtocolsService
+
 
 if TYPE_CHECKING:
     import types

@@ -16,10 +16,16 @@ import threading
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+import flext_infra
 import pytest
 
-from tests import c, e, ldap, m, p, u
+import tests
+
+if TYPE_CHECKING:
+    from tests import p
+
 
 pytestmark = [pytest.mark.unit]
 
@@ -47,7 +53,7 @@ class TestsFlextLdapBindAccount:
         """
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((c.Tests.BIND_PEER_HOST, 0))
+        listener.bind((tests.c.Tests.BIND_PEER_HOST, 0))
         listener.listen(1)
         received: list[bytes] = []
 
@@ -58,7 +64,7 @@ class TestsFlextLdapBindAccount:
                     return
                 buffer = b""
                 answered = False
-                while chunk := connection.recv(c.Tests.BIND_PEER_RECV_BYTES):
+                while chunk := connection.recv(tests.c.Tests.BIND_PEER_RECV_BYTES):
                     received.append(chunk)
                     buffer += chunk
                     while (
@@ -71,7 +77,7 @@ class TestsFlextLdapBindAccount:
                                     message,
                                 )
                             ]
-                            == c.Tests.BIND_REQUEST_TAG
+                            == tests.c.Tests.BIND_REQUEST_TAG
                         )
                         if reply is not None and is_bind and not answered:
                             answered = True
@@ -88,7 +94,7 @@ class TestsFlextLdapBindAccount:
             yield listener.getsockname()[1], received
         finally:
             listener.close()
-            worker.join(timeout=c.Tests.BIND_PEER_JOIN_SECONDS)
+            worker.join(timeout=tests.c.Tests.BIND_PEER_JOIN_SECONDS)
 
     @staticmethod
     def _config(port: int) -> p.Ldap.ConnectionConfig:
@@ -98,12 +104,12 @@ class TestsFlextLdapBindAccount:
             The resulting ``m.Ldap.ConnectionConfig``.
 
         """
-        return m.Ldap.ConnectionConfig(
-            host=c.Tests.BIND_PEER_HOST,
+        return tests.m.Ldap.ConnectionConfig(
+            host=tests.c.Tests.BIND_PEER_HOST,
             port=port,
-            bind_dn=c.Tests.BIND_USER_DN,
-            bind_password=c.Tests.BIND_USER_PASSWORD,
-            timeout=c.Tests.BIND_PEER_TIMEOUT_SECONDS,
+            bind_dn=tests.c.Tests.BIND_USER_DN,
+            bind_password=tests.c.Tests.BIND_USER_PASSWORD,
+            timeout=tests.c.Tests.BIND_PEER_TIMEOUT_SECONDS,
         )
 
     @staticmethod
@@ -115,9 +121,9 @@ class TestsFlextLdapBindAccount:
 
         """
         length_byte = message[1]
-        if length_byte < c.Tests.BER_SHORT_FORM_LIMIT:
-            return c.Tests.BER_SEQUENCE_HEADER_BYTES
-        return c.Tests.BER_SEQUENCE_HEADER_BYTES + (length_byte & 0x7F)
+        if length_byte < tests.c.Tests.BER_SHORT_FORM_LIMIT:
+            return tests.c.Tests.BER_SEQUENCE_HEADER_BYTES
+        return tests.c.Tests.BER_SEQUENCE_HEADER_BYTES + (length_byte & 0x7F)
 
     @staticmethod
     def _take_message(buffer: bytes) -> bytes | None:
@@ -127,14 +133,14 @@ class TestsFlextLdapBindAccount:
             The complete message, or ``None`` while it is still incomplete.
 
         """
-        if len(buffer) < c.Tests.BER_SEQUENCE_HEADER_BYTES:
+        if len(buffer) < tests.c.Tests.BER_SEQUENCE_HEADER_BYTES:
             return None
         length_byte = buffer[1]
-        if length_byte < c.Tests.BER_SHORT_FORM_LIMIT:
-            header, length = c.Tests.BER_SEQUENCE_HEADER_BYTES, length_byte
+        if length_byte < tests.c.Tests.BER_SHORT_FORM_LIMIT:
+            header, length = tests.c.Tests.BER_SEQUENCE_HEADER_BYTES, length_byte
         else:
             width = length_byte & 0x7F
-            header = c.Tests.BER_SEQUENCE_HEADER_BYTES + width
+            header = tests.c.Tests.BER_SEQUENCE_HEADER_BYTES + width
             if len(buffer) < header:
                 return None
             length = int.from_bytes(buffer[2 : 2 + width], "big")
@@ -190,75 +196,88 @@ class TestsFlextLdapBindAccount:
 
     def test_accepted_bind_is_data(self) -> None:
         """An accepted bind returns code 0 and its description as an answer."""
-        with self._peer(reply=c.Tests.BIND_RESPONSE_SUCCESS) as (port, _):
-            answer = ldap.bind_account(self._config(port)).value
+        with self._peer(reply=tests.c.Tests.BIND_RESPONSE_SUCCESS) as (port, _):
+            answer = tests.ldap.bind_account(self._config(port)).value
 
-        u.Tests.that(answer.accepted, eq=True)
-        u.Tests.that(answer.code, eq=0)
-        u.Tests.that(answer.description, eq=c.Tests.BIND_DESCRIPTION_SUCCESS)
-        u.Tests.that(answer.dn, eq=c.Tests.BIND_USER_DN)
+        tests.u.Tests.that(answer.accepted, eq=True)
+        tests.u.Tests.that(answer.code, eq=0)
+        tests.u.Tests.that(
+            answer.description, eq=tests.c.Tests.BIND_DESCRIPTION_SUCCESS
+        )
+        tests.u.Tests.that(answer.dn, eq=tests.c.Tests.BIND_USER_DN)
 
     def test_refused_bind_is_data_not_failure(self) -> None:
         """A refusal keeps its LDAP code and description as a successful answer."""
-        with self._peer(reply=c.Tests.BIND_RESPONSE_INVALID_CREDENTIALS) as (port, _):
-            result = ldap.bind_account(self._config(port))
+        with self._peer(reply=tests.c.Tests.BIND_RESPONSE_INVALID_CREDENTIALS) as (
+            port,
+            _,
+        ):
+            result = tests.ldap.bind_account(self._config(port))
 
-        u.Tests.that(result.success, eq=True)
-        u.Tests.that(result.value.accepted, eq=False)
-        u.Tests.that(result.value.code, eq=c.Tests.BIND_CODE_INVALID_CREDENTIALS)
-        u.Tests.that(
+        tests.u.Tests.that(result.success, eq=True)
+        tests.u.Tests.that(result.value.accepted, eq=False)
+        tests.u.Tests.that(
+            result.value.code, eq=tests.c.Tests.BIND_CODE_INVALID_CREDENTIALS
+        )
+        tests.u.Tests.that(
             result.value.description,
-            eq=c.Tests.BIND_DESCRIPTION_INVALID_CREDENTIALS,
+            eq=tests.c.Tests.BIND_DESCRIPTION_INVALID_CREDENTIALS,
         )
 
     def test_peer_disconnect_is_typed_with_native_cause(self) -> None:
         """A peer that drops before any LDAP response fails as typed error."""
         with self._peer(reply=None, close_on_accept=True) as (port, _):
-            result = ldap.bind_account(self._config(port))
+            result = tests.ldap.bind_account(self._config(port))
 
-        u.Tests.that(result.failure, eq=True)
-        failure = u.Tests.not_none(result.exception)
-        u.Tests.that(isinstance(failure, e.FlextConnectionError), eq=True)
-        u.Tests.that(isinstance(failure.__cause__, c.Ldap.EXC_CONNECTION), eq=True)
+        tests.u.Tests.that(result.failure, eq=True)
+        failure = tests.u.Tests.not_none(result.exception)
+        tests.u.Tests.that(isinstance(failure, tests.e.FlextConnectionError), eq=True)
+        tests.u.Tests.that(
+            isinstance(failure.__cause__, tests.c.Ldap.EXC_CONNECTION), eq=True
+        )
 
     def test_timeout_is_typed_with_native_cause(self) -> None:
         """A peer that never answers fails as a typed timeout with the native cause."""
         with self._peer(reply=None) as (port, _):
-            result = ldap.bind_account(self._config(port))
+            result = tests.ldap.bind_account(self._config(port))
 
-        u.Tests.that(result.failure, eq=True)
-        failure = u.Tests.not_none(result.exception)
-        u.Tests.that(isinstance(failure, e.FlextTimeoutError), eq=True)
-        u.Tests.that(isinstance(failure.__cause__, c.Ldap.EXC_TIMEOUT), eq=True)
+        tests.u.Tests.that(result.failure, eq=True)
+        failure = tests.u.Tests.not_none(result.exception)
+        tests.u.Tests.that(isinstance(failure, tests.e.FlextTimeoutError), eq=True)
+        tests.u.Tests.that(
+            isinstance(failure.__cause__, tests.c.Ldap.EXC_TIMEOUT), eq=True
+        )
 
     def test_bind_sends_only_the_bind_and_the_unbind(self) -> None:
         """No server detection: the peer sees one bind request, then the unbind."""
-        with self._peer(reply=c.Tests.BIND_RESPONSE_SUCCESS) as (port, received):
-            _ = ldap.bind_account(self._config(port)).value
+        with self._peer(reply=tests.c.Tests.BIND_RESPONSE_SUCCESS) as (port, received):
+            _ = tests.ldap.bind_account(self._config(port)).value
 
         messages = self._messages(b"".join(received))
-        u.Tests.that(len(messages), eq=2)
-        u.Tests.that(
-            messages[0][c.Tests.BER_MESSAGE_ID_BYTES + 2],
-            eq=c.Tests.BIND_REQUEST_TAG,
+        tests.u.Tests.that(len(messages), eq=2)
+        tests.u.Tests.that(
+            messages[0][tests.c.Tests.BER_MESSAGE_ID_BYTES + 2],
+            eq=tests.c.Tests.BIND_REQUEST_TAG,
         )
-        u.Tests.that(
-            messages[1][c.Tests.BER_MESSAGE_ID_BYTES + 2],
-            eq=c.Tests.BIND_UNBIND_REQUEST_TAG,
+        tests.u.Tests.that(
+            messages[1][tests.c.Tests.BER_MESSAGE_ID_BYTES + 2],
+            eq=tests.c.Tests.BIND_UNBIND_REQUEST_TAG,
         )
 
     @staticmethod
     def test_missing_credentials_fail_before_any_connection() -> None:
         """An account bind without bind_dn and bind_password is refused locally."""
         for config in (
-            m.Ldap.ConnectionConfig(),
-            m.Ldap.ConnectionConfig(bind_dn=c.Tests.BIND_USER_DN, bind_password=""),
-            m.Ldap.ConnectionConfig(
+            tests.m.Ldap.ConnectionConfig(),
+            tests.m.Ldap.ConnectionConfig(
+                bind_dn=tests.c.Tests.BIND_USER_DN, bind_password=""
+            ),
+            tests.m.Ldap.ConnectionConfig(
                 bind_dn="",
-                bind_password=c.Tests.BIND_USER_PASSWORD,
+                bind_password=tests.c.Tests.BIND_USER_PASSWORD,
             ),
         ):
-            u.Tests.that(ldap.bind_account(config).failure, eq=True)
+            tests.u.Tests.that(tests.ldap.bind_account(config).failure, eq=True)
 
     @staticmethod
     def test_in_memory_ca_reaches_the_tls_policy() -> None:
@@ -266,14 +285,14 @@ class TestsFlextLdapBindAccount:
         pem = (
             Path(__file__).resolve().parents[1]
             / "fixtures"
-            / c.Tests.TLS_CA_PEM_FIXTURE
+            / tests.c.Tests.TLS_CA_PEM_FIXTURE
         ).read_text(encoding="utf-8")
-        config = m.Ldap.ConnectionConfig(use_ssl=True, ca_certs_data=pem)
+        config = tests.m.Ldap.ConnectionConfig(use_ssl=True, ca_certs_data=pem)
 
-        tls = u.Tests.not_none(u.Ldap.create_connection_server(config).tls)
+        tls = tests.u.Tests.not_none(tests.u.Ldap.create_connection_server(config).tls)
 
-        u.Tests.that(tls.ca_certs_data, eq=pem)
-        u.Tests.that(tls.ca_certs_file, none=True)
+        tests.u.Tests.that(tls.ca_certs_data, eq=pem)
+        tests.u.Tests.that(tls.ca_certs_file, none=True)
 
     @staticmethod
     def test_in_memory_ca_rejects_contradictions() -> None:
@@ -281,21 +300,23 @@ class TestsFlextLdapBindAccount:
         pem = (
             Path(__file__).resolve().parents[1]
             / "fixtures"
-            / c.Tests.TLS_CA_PEM_FIXTURE
+            / tests.c.Tests.TLS_CA_PEM_FIXTURE
         ).read_text(encoding="utf-8")
-        with u.Tests.raises(c.ValidationError):
-            m.Ldap.ConnectionConfig(use_ssl=True, ca_certs_data="not a certificate")
-        with u.Tests.raises(
-            c.ValidationError,
-            match=c.Tests.TLS_OPTIONS_REQUIRE_TLS_ERROR,
+        with flext_infra.FlextInfraTestRunner.nodes.raises(tests.c.ValidationError):
+            tests.m.Ldap.ConnectionConfig(
+                use_ssl=True, ca_certs_data="not a certificate"
+            )
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            tests.c.ValidationError,
+            match=tests.c.Tests.TLS_OPTIONS_REQUIRE_TLS_ERROR,
         ):
-            m.Ldap.ConnectionConfig(ca_certs_data=pem)
-        with u.Tests.raises(
-            c.ValidationError,
-            match=c.Tests.TLS_CA_CONTRADICTS_NONE_ERROR,
+            tests.m.Ldap.ConnectionConfig(ca_certs_data=pem)
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            tests.c.ValidationError,
+            match=tests.c.Tests.TLS_CA_CONTRADICTS_NONE_ERROR,
         ):
-            m.Ldap.ConnectionConfig(
+            tests.m.Ldap.ConnectionConfig(
                 use_ssl=True,
-                tls_validate=c.Ldap.TlsValidation.NONE,
+                tls_validate=tests.c.Ldap.TlsValidation.NONE,
                 ca_certs_data=pem,
             )

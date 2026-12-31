@@ -15,12 +15,7 @@ if TYPE_CHECKING:
     from flext_ldap._typings.ldap import FlextLdapTypesLdap
 
 
-__all__: tuple[str, ...] = ("FlextLdapTypesLdap",)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {"FlextLdapTypesLdap": ".ldap"}
+__all__ = ("FlextLdapTypesLdap",)
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {"FlextLdapTypesLdap": ".ldap"},
-    public_exports=__all__,
-    deferred_members=("FlextLdapTypesLdap",),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

@@ -17,19 +17,11 @@ if TYPE_CHECKING:
     from flext_ldap.adapters.ldap3 import FlextLdapLdap3Adapter
 
 
-__all__: tuple[str, ...] = (
-    "FlextLdapAdapterHost",
-    "FlextLdapEntryAdapter",
-    "FlextLdapLdap3Adapter",
-)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextLdapAdapterHost": ".host",
+    "FlextLdapEntryAdapter": ".entry",
+    "FlextLdapLdap3Adapter": ".ldap3",
+}
+__all__ = ("FlextLdapAdapterHost", "FlextLdapEntryAdapter", "FlextLdapLdap3Adapter")
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextLdapAdapterHost": ".host",
-        "FlextLdapEntryAdapter": ".entry",
-        "FlextLdapLdap3Adapter": ".ldap3",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)
