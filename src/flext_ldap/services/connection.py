@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import override
 
 from flext_ldif import r
@@ -99,6 +100,8 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
     @staticmethod
     def bind_account(
         connection_config: p.Ldap.ConnectionConfig,
+        *,
+        read_self: bool = False,
     ) -> p.Result[p.Ldap.BindAnswer]:
         """Bind one account on its own connection and return the server answer.
 
@@ -114,6 +117,8 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             connection_config: Target, TLS policy (``ca_certs_file`` or the
                 in-memory ``ca_certs_data``), timeout and the ``bind_dn`` and
                 ``bind_password`` of the account.
+            read_self: After an accepted bind, also base-read the account's own
+                entry and report it in ``self_readable``.
 
         Returns:
             The ``p.Result[p.Ldap.BindAnswer]``; failure carries
@@ -135,6 +140,39 @@ class FlextLdapConnection(FlextLdapAdapterHost[p.Ldap.SearchResult]):
             concrete_config,
             user=concrete_config.bind_dn,
             password=concrete_config.bind_password,
+            read_self=read_self,
+        )
+
+    @staticmethod
+    def lookup_dn(
+        connection_config: p.Ldap.ConnectionConfig,
+        *,
+        base_dn: str,
+        attribute: str,
+        value: str,
+    ) -> p.Result[Sequence[str]]:
+        """Find the DNs matching one attribute value by an anonymous search.
+
+        The lookup owns a short-lived anonymous connection and never touches the
+        shared adapter.
+
+        Args:
+            connection_config: Target, TLS policy and timeout; its credentials
+                are not sent.
+            base_dn: Subtree searched.
+            attribute: Attribute matched, for example ``uid``.
+            value: Value searched for; filter characters are escaped.
+
+        Returns:
+            At most two DNs; a refused anonymous bind, a failed search or a
+            transport failure is a failed result.
+
+        """
+        return flext_ldap.u.Ldap.lookup_dn(
+            flext_ldap.m.Ldap.ConnectionConfig.model_validate(connection_config),
+            base_dn=base_dn,
+            attribute=attribute,
+            value=value,
         )
 
     def disconnect(self) -> None:

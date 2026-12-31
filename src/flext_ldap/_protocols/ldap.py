@@ -64,6 +64,16 @@ class FlextLdapProtocolsLdap:
             """Bind DN the server answered for."""
             ...
 
+        @property
+        def self_readable(self) -> bool | None:
+            """Whether the account can read its own entry, when asked."""
+            ...
+
+        @property
+        def self_read_error(self) -> str | None:
+            """Why an asked own-entry read got no answer."""
+            ...
+
     @runtime_checkable
     class NormalizedConfig(FlextLdifProtocols.BaseModel, Protocol):
         """Structural data contract projected from the owning model."""

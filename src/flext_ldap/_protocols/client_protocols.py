@@ -179,16 +179,35 @@ class FlextLdapProtocolsClient:
         def bind_account(
             self,
             connection_config: p.Ldap.ConnectionConfig,
+            *,
+            read_self: bool = False,
         ) -> p.Result[p.Ldap.BindAnswer]:
             """Bind one account and return the server answer as data.
 
             Args:
                 connection_config: Target, TLS policy, timeout and the account
                     ``bind_dn`` and ``bind_password``.
+                read_self: Also base-read the account's own entry once accepted.
 
             Returns:
                 Result with the bind answer (a refusal is an answer); typed
                 connection and timeout failures preserve the native cause.
+
+            """
+            ...
+
+        def lookup_dn(
+            self,
+            connection_config: p.Ldap.ConnectionConfig,
+            *,
+            base_dn: str,
+            attribute: str,
+            value: str,
+        ) -> p.Result[Sequence[str]]:
+            """Find at most two DNs matching one value by an anonymous search.
+
+            Returns:
+                Result with the DNs found; refusal and transport failure fail.
 
             """
             ...

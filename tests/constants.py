@@ -224,6 +224,20 @@ class TestsFlextLdapConstants(FlextTestsConstants, FlextLdapConstants):
         BIND_DESCRIPTION_SUCCESS: Final[str] = "success"
         BIND_UNBIND_REQUEST_TAG: Final[int] = 0x42
         BIND_REQUEST_TAG: Final[int] = 0x60
+        SEARCH_REQUEST_TAG: Final[int] = 0x63
+        SEARCH_FOUND_DN: Final[str] = "uid=a,dc=example,dc=com"
+        SEARCH_RESPONSE_ENTRY: Final[bytes] = bytes.fromhex(
+            "3020020102641b04177569643d612c64633d6578616d706c652c64633d636f6d3000",
+        )
+        SEARCH_RESPONSE_DONE: Final[bytes] = bytes.fromhex(
+            "300c02010265070a010004000400",
+        )
+        SEARCH_RESPONSE_BUSY: Final[bytes] = bytes.fromhex(
+            "300c02010265070a013304000400",
+        )
+        SEARCH_RESPONSE_REFERRAL: Final[bytes] = bytes.fromhex(
+            "3023020102651e0a010a04000400a31504136c6461703a2f2f3132372e302e302e313a312f",
+        )
         BER_SEQUENCE_HEADER_BYTES: Final[int] = 2
         BER_MESSAGE_ID_BYTES: Final[int] = 3
         BER_SHORT_FORM_LIMIT: Final[int] = 0x80

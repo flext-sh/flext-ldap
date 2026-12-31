@@ -64,8 +64,10 @@ class FlextLdapConstantsBase:
         SUCCESS = 0
         OPERATIONS_ERROR = 1
         PROTOCOL_ERROR = 2
+        SIZE_LIMIT_EXCEEDED = 4
         REFERRAL = 10
         NO_SUCH_OBJECT = 32
+        INSUFFICIENT_ACCESS_RIGHTS = 50
 
     @unique
     class ErrorMessage(StrEnum):
@@ -185,6 +187,7 @@ class FlextLdapConstantsBase:
     ALL_ENTRIES_FILTER: ClassVar[str] = "(objectClass=*)"
     UNKNOWN_CATEGORY: ClassVar[str] = "unknown"
     EXAMPLE_BASE_DN: ClassVar[str] = "dc=example,dc=com"
+    SEARCH_ENTRY_TYPE: ClassVar[str] = "searchResEntry"
     MULTI_PHASE_PARAM_COUNT: ClassVar[int] = 5
     SINGLE_PHASE_PARAM_COUNT: ClassVar[int] = 4
     DN_TRUNCATION_LENGTH: ClassVar[int] = 100
