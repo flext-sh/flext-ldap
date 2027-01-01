@@ -13,6 +13,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import sys
 from types import ModuleType
 
 import pytest
@@ -140,6 +141,30 @@ class TestsFlextLdapPublicApiContract:
             eq=True,
             msg=f"facade operation is not callable: {operation}",
         )
+
+    @pytest.mark.slow
+    @staticmethod
+    def test_the_library_loads_only_when_an_operation_needs_it() -> None:
+        """Opening the public API loads no ldap3; the first server does.
+
+        A fresh interpreter answers, because an earlier test of the session may
+        already have loaded the library.
+        """
+        report = tests.tm.ok(
+            tests.u.Cli.run([
+                sys.executable,
+                "-c",
+                (
+                    "import sys\n"
+                    "from flext_ldap import FlextLdap, c, m, p, t, u\n"
+                    "FlextLdap(), c.Ldap, m.Ldap, p.Ldap, t.Ldap, u.Ldap\n"
+                    "print('ldap3' in sys.modules)\n"
+                    "u.Ldap.create_connection_server(m.Ldap.ConnectionConfig())\n"
+                    "print('ldap3' in sys.modules)\n"
+                ),
+            ])
+        )
+        tests.tm.that(report.stdout.split(), eq=["False", "True"])
 
     @staticmethod
     def test_global_ldap_is_public_facade_instance() -> None:

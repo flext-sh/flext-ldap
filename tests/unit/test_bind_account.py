@@ -338,7 +338,7 @@ class TestsFlextLdapBindAccount:
         failure = tests.u.Tests.not_none(result.exception)
         tests.u.Tests.that(isinstance(failure, tests.e.FlextConnectionError), eq=True)
         tests.u.Tests.that(
-            isinstance(failure.__cause__, tests.c.Ldap.EXC_CONNECTION), eq=True
+            isinstance(failure.__cause__, tests.u.Ldap.connection_failures()), eq=True
         )
 
     def test_timeout_is_typed_with_native_cause(self) -> None:
@@ -350,7 +350,7 @@ class TestsFlextLdapBindAccount:
         failure = tests.u.Tests.not_none(result.exception)
         tests.u.Tests.that(isinstance(failure, tests.e.FlextTimeoutError), eq=True)
         tests.u.Tests.that(
-            isinstance(failure.__cause__, tests.c.Ldap.EXC_TIMEOUT), eq=True
+            isinstance(failure.__cause__, tests.u.Ldap.timeout_failures()), eq=True
         )
 
     def test_bind_sends_only_the_bind_and_the_unbind(self) -> None:

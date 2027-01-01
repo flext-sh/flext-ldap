@@ -17,10 +17,6 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from flext_ldif import FlextLdifConstants
-from ldap3.core.exceptions import (
-    LDAPException as _Ldap3LDAPException,
-    LDAPResponseTimeoutError as _Ldap3ResponseTimeoutError,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -236,18 +232,6 @@ class FlextLdapConstantsBase:
         })
     )
     "Per-operation error message prefixes used by the ldap3 operation executor."
-
-    EXC_CONNECTION: ClassVar[tuple[type[Exception], ...]] = (
-        *FlextLdifConstants.EXC_BROAD_IO_TYPE,
-        _Ldap3LDAPException,
-    )
-    "Boundary catch for ldap3 connect/bind: c.EXC_BROAD_IO_TYPE plus LDAPException."
-
-    EXC_TIMEOUT: ClassVar[tuple[type[Exception], ...]] = (
-        TimeoutError,
-        _Ldap3ResponseTimeoutError,
-    )
-    "No answer within the configured timeout; checked before EXC_CONNECTION."
 
     DEFAULT_SCOPE: ClassVar[SearchScope] = SearchScope.SUBTREE
 

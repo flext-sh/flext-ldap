@@ -319,7 +319,7 @@ class FlextLdapProtocolsClient:
 
         Contract consumed by adapter hosts (DIP): signatures mirror the
         concrete ldap3 adapter so services depend on this protocol while
-        the adapters package remains the sole owner of ldap3 imports.
+        the ``u.Ldap`` parts remain the sole owners of ldap3 imports.
         """
 
         @property

@@ -2,8 +2,8 @@
 
 Behavioural coverage of the public constants contract exposed via ``c.Ldap.*``:
 enum member values, closed-set membership invariants, keyed-mapping completeness,
-the ``ENTRY_ALREADY_EXISTS_RE`` matching behaviour, the boundary exception tuple,
-and the status-validation contract that consumes ``c.Ldap.Status``.
+the ``ENTRY_ALREADY_EXISTS_RE`` matching behaviour, the native failures of a
+connection, and the status-validation contract that consumes ``c.Ldap.Status``.
 
 Copyright (c) 2026 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -205,21 +205,14 @@ class TestsFlextLdapConstantsUnit:
         )
 
     # ------------------------------------------------------------------ #
-    # Boundary exception tuple contract
+    # Native failure contract
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def test_exc_connection_is_a_tuple_of_exception_types() -> None:
-        """Verify exc connection is a tuple of exception types."""
-        expected_exceptions = {_Ldap3LDAPException, *c.EXC_BROAD_IO_TYPE}
-        tests.u.Tests.that(set(c.Ldap.EXC_CONNECTION) == expected_exceptions, eq=True)
-
-    @staticmethod
-    def test_exc_connection_extends_broad_io_boundary_types() -> None:
-        """Verify exc connection extends broad io boundary types."""
-        broad_io: tuple[type[BaseException], ...] = c.EXC_BROAD_IO_TYPE
+    def test_connection_failures_are_the_broad_io_and_the_native_ones() -> None:
+        """A connect, bind or exchange fails with a broad I/O or a native error."""
         tests.u.Tests.that(
-            set(broad_io).issubset(set(c.Ldap.EXC_CONNECTION))
-            and len(c.Ldap.EXC_CONNECTION) > len(broad_io),
+            set(tests.u.Ldap.connection_failures())
+            == {_Ldap3LDAPException, *c.EXC_BROAD_IO_TYPE},
             eq=True,
         )

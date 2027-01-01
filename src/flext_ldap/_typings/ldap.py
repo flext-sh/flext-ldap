@@ -7,20 +7,13 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, MutableMapping, MutableSequence, Sequence
-from typing import TYPE_CHECKING
 
 from flext_ldif import FlextLdifTypes
-from ldap3.core.exceptions import LDAPException as _Ldap3LDAPException
-
-if TYPE_CHECKING:
-    from typing import ClassVar
 
 
 class FlextLdapTypesLdap:
     type SearchControl = tuple[str, bool, bytes | None]
     type SearchControls = Sequence[SearchControl]
-
-    LDAPException: ClassVar[type[Exception]] = _Ldap3LDAPException
 
     type Ldap3AttributeScalar = str | bytes
     type Ldap3AttributeValues = Sequence[Ldap3AttributeScalar]

@@ -17,7 +17,7 @@ from __future__ import annotations
 import operator
 from typing import TYPE_CHECKING, override
 
-from flext_ldif import ldif, r
+from flext_ldif import r
 
 import flext_ldap
 from flext_ldap import m, p, t
@@ -201,7 +201,7 @@ class FlextLdapOperations(FlextLdapAdapterHost[p.Ldap.SearchResult]):
                 )
         target_server = flext_ldap.u.Ldif.normalize_server_type(self._server_type)
         if current_server is not None and current_server != target_server:
-            conversion_result = ldif.convert_model(
+            conversion_result = self._ldif.convert_model(
                 current_server,
                 target_server,
                 entry_for_adapter,

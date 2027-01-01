@@ -84,6 +84,24 @@ class TestsFlextLdap:
         result = operations.add(self._entry(c.Tests.ENTRY_DN_TEST_EXAMPLE))
         tests.u.Tests.fail(result)
 
+    @pytest.mark.parametrize("source", ["oid", "oud"])
+    def test_add_converts_a_foreign_entry_before_the_connection(
+        self, source: str
+    ) -> None:
+        """An entry of another server is converted, then stops at the connection."""
+        operations = tests.FlextLdap()
+        plain = self._entry(c.Tests.ENTRY_DN_TEST_EXAMPLE)
+        foreign = tests.m.Ldif.Entry(
+            dn=tests.m.Ldif.DN(value=c.Tests.ENTRY_DN_TEST_EXAMPLE),
+            attributes=tests.m.Ldif.Attributes(attributes={}, attribute_metadata={}),
+            metadata=tests.m.Ldif.ServerMetadata(server_type=source),
+            domain_events=[],
+        )
+
+        expected = tests.u.Tests.fail(operations.add(plain))
+        error = tests.u.Tests.fail(operations.add(foreign))
+        tests.u.Tests.that(error, eq=expected)
+
     @staticmethod
     def test_delete_without_connection_returns_failure() -> None:
         """Verify delete without connection returns failure."""

@@ -2,7 +2,7 @@
 
 Asserts observable public contract only: r[T] outcomes of the public
 operations, public properties, idempotence of ``disconnect``, and the
-configuration of the ldap3 ``Server`` produced by ``create_server``. No
+configuration of the ldap3 ``Server`` that a connection uses. No
 private attribute/method access, no internal-collaborator spying.
 
 Copyright (c) 2026 FLEXT Team. All rights reserved.
@@ -108,12 +108,11 @@ class TestsFlextLdapLdap3Adapter:
 
     @pytest.mark.parametrize("case", list(c.Tests.Ldap3ServerCase))
     @staticmethod
-    def test_create_server_configures_host_and_port(
+    def test_connection_server_addresses_the_configured_host_and_port(
         case: c.Tests.Ldap3ServerCase,
     ) -> None:
-        """Verify create server configures host and port."""
-        # create_server is public via the ConnectionManager ClassVar; its
-        # contract is a Server object addressing the requested host/port
+        """The server of a connection addresses the host and port asked for."""
+        # The contract is a Server object addressing the requested host/port
         # across plain / SSL / TLS transport modes.
         port, use_ssl, use_tls = c.Tests.LDAP3_SERVER_SCENARIOS[case]
         settings = tests.m.Ldap.ConnectionConfig(
@@ -124,7 +123,7 @@ class TestsFlextLdapLdap3Adapter:
             timeout=c.Tests.LDAP3_ADAPTER_DEFAULT_TIMEOUT,
         )
 
-        server = FlextLdapLdap3Adapter.ConnectionManager.create_server(settings)
+        server = tests.u.Ldap.create_connection_server(settings)
 
         tests.tm.that(server, none=False)
         tests.u.Tests.that(

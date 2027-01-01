@@ -1,7 +1,7 @@
-"""LDAP3 adapter — sole owner of ldap3 imports for flext-ldap.
+"""LDAP3 adapter — the ldap3 implementation of the ``p.Ldap`` contracts.
 
-Per AGENTS.md §2.7 (library abstraction): only this directory may import
-``ldap3`` directly; consumers depend on the ``p.Ldap`` protocols.
+The adapter reaches the library through ``u.Ldap``, whose parts import ``ldap3``
+on the first call; consumers depend on the ``p.Ldap`` protocols.
 
 Copyright (c) 2026 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -12,17 +12,14 @@ from __future__ import annotations
 from itertools import starmap
 from typing import TYPE_CHECKING, ClassVar, override
 
-from ldap3 import Server
-from ldap3.utils.conv import escape_filter_chars
-
-import flext_ldap
-from flext_ldap import c, m, p, s, t
-from flext_ldap.adapters import FlextLdapEntryAdapter, _ldap3
+from flext_ldap import c, e, m, p, r, s, t, u
+from flext_ldap.adapters import FlextLdapEntryAdapter
 from flext_ldap.adapters._ldap3 import (
     FlextLdapLdap3ConnectionManager,
     FlextLdapLdap3OperationExecutor,
     FlextLdapLdap3ResultConverter,
     FlextLdapLdap3SearchExecutor,
+    FlextLdapLdap3Wrappers,
 )
 
 if TYPE_CHECKING:
@@ -72,7 +69,7 @@ class FlextLdapLdap3Adapter(s[bool]):
         """Whether adapter has an active connection."""
         if self._connection is None:
             return False
-        return _ldap3.FlextLdapLdap3Wrappers.bound(self._connection)
+        return FlextLdapLdap3Wrappers.bound(self._connection)
 
     @staticmethod
     def _map_scope(scope: c.Ldap.SearchScope | str) -> p.Result[int]:
@@ -89,11 +86,11 @@ class FlextLdapLdap3Adapter(s[bool]):
             try:
                 scope_enum = c.Ldap.SearchScope(scope.upper())
             except ValueError:
-                return flext_ldap.r[int].fail(f"Invalid LDAP scope: {scope}")
+                return r[int].fail(f"Invalid LDAP scope: {scope}")
         if scope_enum in c.Ldap.LDAP3_SCOPE_BY_SEARCH_SCOPE:
             ldap3_value = c.Ldap.LDAP3_SCOPE_BY_SEARCH_SCOPE[scope_enum]
-            return flext_ldap.r[int].ok(int(ldap3_value))
-        return flext_ldap.r[int].fail(f"Invalid LDAP scope: {scope}")
+            return r[int].ok(int(ldap3_value))
+        return r[int].fail(f"Invalid LDAP scope: {scope}")
 
     def root_dse(
         self, attributes: t.StrSequence
@@ -118,12 +115,12 @@ class FlextLdapLdap3Adapter(s[bool]):
             )[0]
         )
         if found.failure:
-            return flext_ldap.r[t.Ldap.OperationAttributes].from_failure(found)
+            return r[t.Ldap.OperationAttributes].from_failure(found)
         if len(found.value) != 1:
-            return flext_ldap.r[t.Ldap.OperationAttributes].fail(
+            return r[t.Ldap.OperationAttributes].fail(
                 "Root DSE search did not return one entry"
             )
-        return flext_ldap.r[t.Ldap.OperationAttributes].ok(
+        return r[t.Ldap.OperationAttributes].ok(
             found.value[0].attributes_dict
         )
 
@@ -155,23 +152,9 @@ class FlextLdapLdap3Adapter(s[bool]):
             Whether this attribute is returned by `*`, or the missing fact.
 
         """
-        connected = self._get_connection()
-        if connected.failure:
-            return flext_ldap.r[bool].from_failure(connected)
-        server = connected.value.server
-        if not isinstance(server, Server) or server.schema is None:
-            return flext_ldap.r[bool].fail("Native LDAP schema metadata is unavailable")
-        definition = server.schema.attribute_types.get(attribute.split(";", 1)[0])
-        if definition is None:
-            return flext_ldap.r[bool].fail(
-                f"Native schema has no attribute definition: {attribute}"
-            )
-        usage = definition.usage
-        if usage is None or usage == "USER_APPLICATION":
-            return flext_ldap.r[bool].ok(value=True)
-        if usage in {"DIRECTORY_OPERATION", "DISTRIBUTED_OPERATION", "DSA_OPERATION"}:
-            return flext_ldap.r[bool].ok(value=False)
-        return flext_ldap.r[bool].fail(f"Unknown native attribute USAGE: {usage}")
+        return self._get_connection().flat_map(
+            lambda connection: u.Ldap.user_attribute(connection, attribute)
+        )
 
     @staticmethod
     def rdn_filter(dns: t.StrSequence) -> p.Result[str]:
@@ -183,12 +166,12 @@ class FlextLdapLdap3Adapter(s[bool]):
         """
         terms: list[str] = []
         for dn in dns:
-            rdn = flext_ldap.u.Ldif.parse_rdn(flext_ldap.u.Ldif.split(dn)[0])
+            rdn = u.Ldif.parse_rdn(u.Ldif.split(dn)[0])
             if rdn.failure:
-                return flext_ldap.r[str].from_failure(rdn)
-            pairs = [f"({a}={escape_filter_chars(v)})" for a, v in rdn.value]
+                return r[str].from_failure(rdn)
+            pairs = [f"({a}={u.Ldap.escape_filter_value(v)})" for a, v in rdn.value]
             terms.append(pairs[0] if len(pairs) == 1 else "(&" + "".join(pairs) + ")")
-        return flext_ldap.r[str].ok("(|" + "".join(terms) + ")")
+        return r[str].ok("(|" + "".join(terms) + ")")
 
     def add(self, entry: p.Ldif.Entry) -> p.Result[p.Ldap.OperationResult]:
         """Add LDAP entry via railway: connection → attrs conversion → execute_add.
@@ -205,7 +188,7 @@ class FlextLdapLdap3Adapter(s[bool]):
                 .flat_map(
                     lambda attrs: self.OperationExecutor.execute_add(
                         conn,
-                        flext_ldap.u.Ldif.resolve_dn_value(entry.dn)
+                        u.Ldif.resolve_dn_value(entry.dn)
                         if entry.dn is not None
                         else "unknown",
                         attrs,
@@ -227,8 +210,8 @@ class FlextLdapLdap3Adapter(s[bool]):
             if self._connection is not None:
                 self.disconnect()
             connection = self._create_connection(settings)
-        except c.Ldap.EXC_CONNECTION as exc:
-            return flext_ldap.r[bool].fail_op("Connection", exc)
+        except u.Ldap.connection_failures() as exc:
+            return r[bool].fail_op("Connection", exc)
         connected = False
         try:
             tls_result = self.ConnectionManager.handle_tls(connection, settings)
@@ -236,15 +219,15 @@ class FlextLdapLdap3Adapter(s[bool]):
                 return tls_result
             if settings.auto_bind:
                 try:
-                    bound = _ldap3.FlextLdapLdap3Wrappers.bind(connection)
-                except c.Ldap.EXC_CONNECTION as exc:
-                    return flext_ldap.r[bool].fail_op("Connection", exc)
+                    bound = FlextLdapLdap3Wrappers.bind(connection)
+                except u.Ldap.connection_failures() as exc:
+                    return r[bool].fail_op("Connection", exc)
                 if not bound:
-                    return flext_ldap.e.fail_operation("bind to LDAP server")
-            if not _ldap3.FlextLdapLdap3Wrappers.bound(connection):
-                return flext_ldap.e.fail_operation("bind to LDAP server")
+                    return e.fail_operation("bind to LDAP server")
+            if not FlextLdapLdap3Wrappers.bound(connection):
+                return e.fail_operation("bind to LDAP server")
             connected = True
-            return flext_ldap.r[bool].ok(value=True)
+            return r[bool].ok(value=True)
         finally:
             if not connected:
                 self.disconnect()
@@ -278,8 +261,8 @@ class FlextLdapLdap3Adapter(s[bool]):
 
         """
         if not self.is_connected:
-            return flext_ldap.r[bool].fail(c.Ldap.ErrorMessage.NOT_CONNECTED)
-        return flext_ldap.r[bool].ok(value=True)
+            return r[bool].fail(c.Ldap.ErrorMessage.NOT_CONNECTED)
+        return r[bool].ok(value=True)
 
     def modify(
         self,
@@ -315,14 +298,12 @@ class FlextLdapLdap3Adapter(s[bool]):
 
         """
         return (
-            flext_ldap
-            .r[p.Ldap.SearchOptions]
+            r[p.Ldap.SearchOptions]
             .traverse(searches, self._normalized, exceptions=())
             .flat_map(
                 lambda normalized: self._get_connection().flat_map(
                     lambda connection: (
-                        flext_ldap
-                        .r[p.Ldap.SearchParams]
+                        r[p.Ldap.SearchParams]
                         .traverse(normalized, self._search_params, exceptions=())
                         .map(
                             lambda params: list(
@@ -354,7 +335,7 @@ class FlextLdapLdap3Adapter(s[bool]):
 
         """
         return (
-            flext_ldap.u.Ldif
+            u.Ldif
             .norm(options.base_dn)
             .map_error(lambda error: f"Invalid base DN: {error}")
             .map(
@@ -414,10 +395,10 @@ class FlextLdapLdap3Adapter(s[bool]):
 
         """
         if not self.is_connected or self._connection is None:
-            return flext_ldap.r[p.Ldap.Ldap3Connection].fail(
+            return r[p.Ldap.Ldap3Connection].fail(
                 c.Ldap.ErrorMessage.NOT_CONNECTED
             )
-        return flext_ldap.r[p.Ldap.Ldap3Connection].ok(self._connection)
+        return r[p.Ldap.Ldap3Connection].ok(self._connection)
 
     def _create_connection(
         self,
@@ -429,15 +410,15 @@ class FlextLdapLdap3Adapter(s[bool]):
             The resulting ``p.Ldap.Ldap3Connection``.
 
         """
-        self._server = self.ConnectionManager.create_server(settings)
-        connection = self.ConnectionManager.create_connection(self._server, settings)
+        self._server = u.Ldap.create_connection_server(settings)
+        connection = u.Ldap.create_shared_connection(self._server, settings)
         self._connection = connection
         return connection
 
     def _unbind_connection(self) -> None:
         """Unbind and close LDAP connection."""
         if self._connection is not None:
-            _ = _ldap3.FlextLdapLdap3Wrappers.unbind(self._connection)
+            _ = FlextLdapLdap3Wrappers.unbind(self._connection)
 
 
 __all__: list[str] = ["FlextLdapLdap3Adapter"]
